@@ -1,0 +1,37 @@
+{
+  "format": "martin-sim-project",
+  "version": 1,
+  "fleet": {
+    "urbanway": {
+      "campaign": true,
+      "revision": "built-in"
+    },
+    "sor": {
+      "campaign": true,
+      "revision": "built-in"
+    },
+    "crossway": {
+      "campaign": true,
+      "revision": "built-in"
+    },
+    "sm11": {
+      "campaign": false,
+      "revision": "built-in"
+    },
+    "ik08": {
+      "campaign": false,
+      "revision": "built-in"
+    },
+    "ik10": {
+      "campaign": false,
+      "revision": "built-in"
+    }
+  },
+  "edits": {
+    "roads": {},
+    "buildings": {},
+    "stops": {}
+  },
+  "assets": [],
+  "placements": []
+}
