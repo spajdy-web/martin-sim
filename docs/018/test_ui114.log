@@ -1,0 +1,3 @@
+THREE.WebGLRenderer: webgl2 is not supported
+PASS fallback startup, free session, pause Martintek, 51 options, same vehicle/time on service transition, mirror settings.
+PASS SOR display battery power cycle: changed pixels 374976

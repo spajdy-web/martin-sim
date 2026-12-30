@@ -1,0 +1,5 @@
+PASS: driving, kinematics, gearbox, retarder cut-off below 5 km/h and service brake.
+PASS: automatic warning, 1.6-second close, cancellation, selective V close, doorless stop without phantom fares.
+PASS: cold start, slower compressor, door air consumption, mechanical reset preserves route, score and passengers.
+PASS: geometric collision attribution including the trailer, no blame for AI/uncertain contacts, campaign rewards.
+PASS: CNG/diesel fuel, condition, paid service, free sandbox, preserved vehicle on turnaround and reset.
