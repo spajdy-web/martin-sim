@@ -1,0 +1,1 @@
+Pôvodné budovy sú procedurálne generované v src/buildings/. GLB objekty importované cez štúdio sa ukladajú do assets/imported/ a umiestnenia definuje data/project.json. Tento priečinok je pripravený pre budúce natívne modely budov.
