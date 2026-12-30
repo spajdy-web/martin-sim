@@ -1,0 +1,14 @@
+{
+  "name": "martin-sim-karosa-sm11-vehicle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Martin SIM 0.10.017 \u2013 historical geometry and GLB export",
+  "scripts": {
+    "export": "node export.mjs",
+    "test": "node tests/validate.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

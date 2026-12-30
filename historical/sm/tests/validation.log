@@ -1,0 +1,43 @@
+PASS LOD 0 finite positions, normals unit length, valid nondegenerate indexed triangles
+PASS LOD 0 budgets and axle wheelbase
+PASS LOD 0 livery switching is reversible
+PASS LOD 0 3 independently articulated doors, 3/4/4 leaves, sampled 0–100% motion
+PASS LOD 0 stair clearance: every door triangle at 61 positions vs real tread, riser and nosing boxes
+PASS LOD 0 tyre upper arc clearance: floor and curved tubs against swept front and rear tyre envelope
+PASS LOD 0 steering responds
+PASS LOD 0 physical handedness: right-side entrances, left-side wheels and driver
+PASS LOD 0 front and rear round-lamp symmetry; no rear ventilation
+PASS LOD0 29 seats, 5 needles, 6 indicators; lights and gauge test
+PASS LOD 1 finite positions, normals unit length, valid nondegenerate indexed triangles
+PASS LOD 1 budgets and axle wheelbase
+PASS LOD 1 livery switching is reversible
+PASS LOD 1 3 independently articulated doors, 3/4/4 leaves, sampled 0–100% motion
+PASS LOD 1 stair clearance: every door triangle at 61 positions vs real tread, riser and nosing boxes
+PASS LOD 1 tyre upper arc clearance: floor and curved tubs against swept front and rear tyre envelope
+PASS LOD 1 steering responds
+PASS LOD 1 physical handedness: right-side entrances, left-side wheels and driver
+PASS LOD 1 front and rear round-lamp symmetry; no rear ventilation
+PASS LOD 2 finite positions, normals unit length, valid nondegenerate indexed triangles
+PASS LOD 2 budgets and axle wheelbase
+PASS LOD 2 livery switching is reversible
+PASS LOD 2 3 independently articulated doors, 3/4/4 leaves, sampled 0–100% motion
+PASS LOD 2 stair clearance: every door triangle at 61 positions vs real tread, riser and nosing boxes
+PASS LOD 2 steering responds
+PASS LOD 2 physical handedness: right-side entrances, left-side wheels and driver
+PASS LOD 2 front and rear round-lamp symmetry; no rear ventilation
+PASS LOD 3 finite positions, normals unit length, valid nondegenerate indexed triangles
+PASS LOD 3 budgets and axle wheelbase
+PASS LOD 3 livery switching is reversible
+PASS LOD 3 3 independently articulated doors, 3/4/4 leaves, sampled 0–100% motion
+PASS LOD 3 stair clearance: every door triangle at 61 positions vs real tread, riser and nosing boxes
+PASS LOD 3 steering responds
+PASS LOD 3 physical handedness: right-side entrances, left-side wheels and driver
+PASS LOD 3 front and rear round-lamp symmetry; no rear ventilation
+PASS Karosa_SM11_LOD0.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD0_Olive.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD1.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD1_Olive.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD2.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD2_Olive.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD3.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
+PASS Karosa_SM11_LOD3_Olive.glb GLB 2.0 chunks, accessor ranges, named animations and embedded image signatures
