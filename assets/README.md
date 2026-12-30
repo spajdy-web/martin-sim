@@ -1,0 +1,2 @@
+# Vlastné assety
+Modely Urbanway a Ikarus sú procedurálne generované v src/vehicle.mjs podľa používateľových vizuálnych referencií. Oba používajú spoločnú provizórnu kabínu. Nahrávky v audio/ sú originálne generované zvukové efekty Sound, orezané, normalizované a pri motoroch upravené do bezšvových slučiek. Sú to približné imitácie, nie autentické nahrávky konkrétnych vozidiel. Assety okolia v src/neighborhood-assets.mjs sú opakovane použiteľné batched geometrie. Fotografie referencií nie sú kopírované do textúr.
