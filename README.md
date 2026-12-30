@@ -1,0 +1,67 @@
+# Martin SIM — 0.10.020
+
+Samostatný statický webový projekt pre simulátor MHD Martin a Vrútky. Navrhovaný názov repozitára: **martin-sim**.
+
+## Spustenie na GitHub Pages
+
+1. Vytvor repozitár `martin-sim` a rozbaľ celý dodaný ZIP.
+2. Nahraj obsah priečinka (vrátane súboru `.nojekyll`) do koreňa repozitára na vetvu `main`. Nevkladaj ZIP ako jediný súbor.
+3. Na GitHube otvor Settings → Pages → Build and deployment → Deploy from a branch → `main` → `/ (root)` → Save.
+4. Po úspešnom publikovaní otvor adresu `https://<pouzivatel>.github.io/martin-sim/`. Všetky cesty sú relatívne, takže funguje aj iný názov repozitára.
+5. Pre väčšie zmeny odporúčame GitHub Desktop alebo Git. Žiadny povinný Node server, CDN, externé API ani API kľúč. Na chod verejnej stránky netreba inštalovať npm závislosti.
+
+Lokálne: z koreňa spusti `python3 -m http.server 8000` (Windows alternatíva `py -m http.server 8000`) a otvor `http://localhost:8000/`. Modulárnu verziu neotváraj dvojklikom ako file://; ES moduly, načítavanie dát a IndexedDB potrebujú stabilný webový origin. Pre priame offline hranie spusti `python3 build.py` — v dist/ vznikne jedno HTML s pôvodnými 3D modelmi a mapou.
+
+## Stránky
+
+- `/` – rozcestník, uloženie/export konfigurácie a import JSON, obnovenie publikovanej konfigurácie.
+- `/game/` – pôvodná hra, kampaň, voľná jazda, zácvik a diagnostika. Dve fyzické zrkadlá; drž 3/4 na pohľad doľava/doprava. Nastavenie „Vypnuté“ vypne odrazy, nie fyzické telesá.
+- `/editor/` – 2D mapa z rovnakých dát ako 3D hra. Výber vrstvy, hľadanie, presun uzlov (vrátane zdieľaných cestných uzlov), editácia značiek OSM, nová cesta z dvoch bodov, obdĺžniková budova, zastávka, umiestnenie importovaného objektu.
+- `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Historické autobusy sú predvolene iba v teste. AI výprava ostáva podľa pôvodnej logiky.
+- `/import/` – import GLB, náhľad s rotáciou a zoomom, kontrola rozmerov a počtu trojuholníkov, aktualizácia uloženého GLB. Importovaný objekt možno umiestniť na mapu; importované vozidlo možno skúšať ako vizuálnu náhradu nekĺbového vozidla s existujúcimi systémami.
+
+## Uloženie a zdieľanie
+
+Hra naďalej automaticky ukladá postup v localStorage. Tlačidlá **Uložiť kariéru z menu/počas pauzy** a **Načítať kariéru** v menu pracujú s prenosným JSON. Súbor obsahuje peniaze, kvalifikácie, flotilu, technický stav a ďalšie dosiahnuté kariérne údaje, nie rozpracovanú polohu/čas jazdy. Načítanie nahradí uloženú kampaň po potvrdení. Testovacia jazda nezaúčtuje odmenu do skutočnej kampane.
+
+Kariéra sa z offline HTML do GitHub Pages sama neprenesie, pretože web má iný origin. Použi export/import kariéry, ak ho starší build ponúka; pri prechode zo staršej verzie bez exportu je potrebné získať pôvodné údaje prehliadača.
+
+Úpravy štúdia sa ukladajú v IndexedDB na rovnakom webe; po uložení a novom otvorení hry sa aplikujú. Nie sú tým automaticky zapísané na GitHub. Stiahni **Export ZIP**, rozbaľ `data/project.json` a `assets/imported/` do koreňa repozitára, nahraď súbory a commitni. Na inom zariadení bude publikovaná verzia dostupná po redeployi. Na zariadení, kde existuje lokálna konfigurácia, použi „Obnoviť publikovanú konfiguráciu“; vymaže sa lokálna konfigurácia, nie kariéra. GLB súbory sa ukladajú podľa revízie; pri prenose mimo GitHubu treba preniesť aj ich, nie len JSON. Verejné Pages neobsahujú prihlásenie ani serverový upload; editor každého návštevníka mení len jeho lokálne dáta.
+
+## Blender
+
+Export: File → Export → glTF 2.0 → **GLB**, metre, +Y hore, -Z dopredu, aplikovať transformácie, textúry vložené v súbore, bez Draco/meshopt, bez kostry. Vizuálny test vozidla je statický import v základnej polohe, využi základný rozmer a existujúci podvozok/kolízie. Pri náhrade exteriéru neexportuj vonkajšie zrkadlá; simulátor spravuje vlastné dve. Dvere, budíky, kolesá, animácie, pohyblivý kĺb a LOD sa z ľubovoľného Blenderu automaticky neprevezmú. Podporované sú základné mesh/PBR materiály, vložené obrázky a transformácie. Vstavané modely, dynamický mech, historické kabíny a animácie zostávajú v existujúcom generátore.
+Nové GLB objekty na mape sú zatiaľ dekorácie; zmena ciest sa spracuje pôvodným generátorom, existujúca trasa/linka sa automaticky nepreplánuje na novú zastávku. Editor nemá zatiaľ kompletný editor jednotlivých jazdných pruhov, profilov terénu ani liniek.
+
+## Organizácia
+
+| Cesta | Obsah |
+|---|---|
+| index.html, app/home.js | Rozcestník a správa konfigurácie |
+| game/, app/bootstrap.js | Herné HTML, CSS a spustenie |
+| src/engine/ | Fyzika, kamera, AI, mapa, terén, trasy, fázy hry |
+| src/vehicles/ | Vozidlá, zrkadlá, kabíny, historický adaptér |
+| src/buildings/ | Procedurálne budovy, priemysel, dominanty |
+| src/sounds/ | Zvuková logika |
+| data/map/ | Samostatné JSON: cesty, budovy, zastávky, linky, vegetácia, značenie atď. |
+| data/terrain.json | Výškové dáta |
+| data/scripts.json | Poradie existujúcich runtime modulov |
+| data/project.json | Verzionovateľné nastavenia a lokálne korekcie |
+| assets/vehicles/, assets/sounds/ | Binárne GLB a WAV |
+| assets/imported/, assets/buildings/ | Importované alebo budúce samostatné modely |
+| historical/ik/, historical/sm/ | Zdrojové generátory, exporty GLB a pôvodné kontroly |
+| shared/, editor/, vehicles/, import/ | Zdieľané služby a samostatné stránky |
+| vendor/ | Lokálna knižnica Three.js a licencia |
+| docs/, tools/ | QA, dokumentácia, vývojové nástroje |
+
+Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú závislosti v explicitnom poradí `data/scripts.json`. Kompletný prepis všetkých globálnych väzieb na ES moduly nie je súčasťou tejto migrácie. `bootstrap.js` je ES modul. `build.py` je voliteľný export jednej HTML hry z rovnakých súborov; nepoužíva lokálne rozpracované štúdio ani importované GLB náhrady.
+
+## Testy
+
+`npm test`: čistá fyzika, dvere, ekonomika a reset. `npm run test:project`: schéma, GLB, editácia mapy, ZIP a kariéra. Pre smoke testy nainštaluj vývojový balík cez `npm install` a spusti `npm run test:smoke` alebo `npm run test:offline`. Smoke test používa Node + Canvas a reálnu Three.js scénu bez GPU. Staršie číslované testy a nástroje na extrakciu dát sú archivované pre spätnú kompatibilitu dokumentácie; niektoré očakávajú starý jednotný JSON alebo cesty pred migráciou. Aktuálne podporované testy sú vyššie.
+
+- [QA a zmeny 0.10.020](docs/020/QA.md)
+- [Predchádzajúci build](docs/019/QA.md)
+- [História starších buildov](docs/README_legacy.md)
+
+Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.

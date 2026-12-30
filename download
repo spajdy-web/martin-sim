@@ -1,0 +1,9 @@
+*.osm.pbf
+*.osm
+*.pyc
+__pycache__/
+.venv/
+node_modules/
+dist/
+Martin_SIM_*.html
+.DS_Store
