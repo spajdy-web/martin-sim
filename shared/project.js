@@ -1,0 +1,57 @@
+export const ROOT=new URL('../',import.meta.url);
+export const VERSION='0.10.020';
+export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',false],['ik08','Ikarus 280.08',false],['ik10','Ikarus 280.10',false]];
+export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:{roads:{},buildings:{},stops:{}},assets:[],placements:[]});
+const DB='martin-sim-studio-v1';
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function io(key,value){const db=await openDB();try{return await new Promise((ok,no)=>{const tx=db.transaction('files',value===undefined?'readonly':'readwrite'),st=tx.objectStore('files'),r=value===undefined?st.get(key):st.put(value,key);tx.oncomplete=()=>ok(r.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}finally{db.close()}}
+export function validateProject(raw){
+ if(raw?.format!=='martin-sim-project'||raw.version!==1)throw Error('Nepodporovaný formát projektu.');
+ const p=defaultProject();
+ for(const [id] of FLEET_LIST){const f=raw.fleet?.[id];if(f)p.fleet[id]={campaign:f.campaign===true,revision:String(f.revision||'built-in').slice(0,120),...(typeof f.testAsset==='string'?{testAsset:f.testAsset}:{})};}
+ for(const k of Object.keys(p.edits)){
+  for(const [id,row] of Object.entries(raw.edits?.[k]||{})){
+   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Neplatné ID mapy');
+   if(row===null){p.edits[k][id]=null;continue}
+   const points=k==='stops'?[row.p]:row.p;
+   if(!Array.isArray(points)||points.length<(k==='buildings'?3:k==='roads'?2:1)||points.length>20000||!points.every(pt=>Array.isArray(pt)&&pt.length===2&&pt.every(v=>Number.isFinite(v)&&Math.abs(v)<100000)))throw Error('Neplatné súradnice '+id);
+   if(k==='roads'&&(!Array.isArray(row.n)||row.n.length!==points.length||!row.n.every(n=>typeof n==='string')))throw Error('Neplatná topológia '+id);
+   p.edits[k][id]={id,p:row.p,tags:Object.fromEntries(Object.entries(row.tags||{}).filter(([a,b])=>typeof b==='string'&&a.length<100).map(([a,b])=>[a,b.slice(0,500)])),...(k==='roads'?{n:row.n}:k==='stops'?{type:row.type==='way'?'way':'node'}:{})};
+  }
+ }
+ const ids=new Set();
+ for(const a of raw.assets||[]){if(!/^[a-zA-Z0-9_-]{1,100}$/.test(a.id)||ids.has(a.id))throw Error('Neplatné ID modelu');ids.add(a.id);p.assets.push({id:a.id,name:String(a.name||a.id).slice(0,120),kind:a.kind==='vehicle'?'vehicle':'object',file:'assets/imported/'+a.id+'.glb',revision:String(a.revision||'1')})}
+ for(const a of raw.placements||[]){if(!ids.has(a.asset)||![a.x,a.z,a.rotation,a.scale].every(Number.isFinite)||a.scale<=0||a.scale>100||Math.abs(a.x)>100000||Math.abs(a.z)>100000)throw Error('Neplatné umiestnenie');p.placements.push({id:String(a.id),asset:a.asset,x:a.x,z:a.z,rotation:a.rotation,scale:a.scale})}
+ for(const f of Object.values(p.fleet))if(f.testAsset&&!p.assets.some(a=>a.id===f.testAsset&&a.kind==='vehicle'))delete f.testAsset;
+ return p;
+}
+export async function getProject(){
+ const res=await fetch(new URL('data/project.json',ROOT));if(!res.ok)throw Error('Projektové dáta sa nenačítali');
+ const base=validateProject(await res.json());
+ let local;try{local=await io('project')}catch(e){console.warn('Lokálne úpravy nie sú dostupné',e)}
+ return local?validateProject(local):base;
+}
+export async function resetProject(){await io('project',null);return getProject()}
+export async function saveProject(p){const v=validateProject(p);await io('project',v);return v}
+export async function putAsset(id,file,revision){await io('asset:'+id,{file,revision})}
+export async function getAsset(a){let value;try{value=await io('asset:'+a.id)}catch{}if(value?.file instanceof Blob&&value.revision===a.revision)return value.file;const r=await fetch(new URL(a.file,ROOT));if(!r.ok)throw Error('Chýba model '+a.name);return await r.blob()}
+export const MAP_KEYS=['metadata','roads','buildings','stops','routes','trees','crossings','signals','landscape','streetProps','parkingAreas','fuelAreas','businesses','trafficSigns','railCrossings','specialPOIs','specialAreas'];
+export async function readMap(keys=MAP_KEYS){return Object.fromEntries(await Promise.all(keys.map(async k=>{const r=await fetch(new URL('data/map/'+k+'.json',ROOT));if(!r.ok)throw Error('Chýba mapa '+k);return [k,await r.json()]})))}
+export function applyEdits(map,p){for(const [k,changes] of Object.entries(p.edits)){if(!map[k])continue;const rows=new Map(map[k].map(a=>[a.id,a]));for(const [id,row] of Object.entries(changes))row?rows.set(id,row):rows.delete(id);map[k]=[...rows.values()]}return map}
+export function download(data,name,type='application/json'){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+export const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+export function exportSave(career){return {format:'martin-sim-career',version:1,savedAt:new Date().toISOString(),career:structuredClone(career)}}
+export function readSave(raw){if(raw?.format!=='martin-sim-career'||raw.version!==1||!raw.career||!Number.isFinite(raw.career.balance)||typeof raw.career.trialPassed!=='boolean')throw Error('Súbor nie je platná kariéra Martin SIM.');const c=structuredClone(raw.career); // restrict keys used by old normalizers
+ c.qualifications=Object.fromEntries(Object.entries(c.qualifications||{}).filter(([k,v])=>/^[a-zA-Z0-9:_-]{1,100}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k)&&v&&typeof v==='object'));
+ for(const f of Object.values(c.fleet||{})){if(!f||typeof f!=='object')continue;if(f.damage)for(const d of Object.values(f.damage)){if(d&&typeof d==='object'){d.level=Math.max(0,Math.min(4,Number(d.level)||0));for(const k of ['turn','bend','tilt','wear'])d[k]=Math.max(-10,Math.min(10,Number(d[k])||0));d.attached=d.level!==4;d.functional=d.level<4;}}}
+ return c;
+}
+// Uncompressed ZIP, no network dependency. Paths are generated by this editor.
+export function makeZip(files){
+ const enc=new TextEncoder(),chunks=[],central=[];let offset=0,cs=0;
+ const crc=bytes=>{let c=-1;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^-1)>>>0};
+ for(const [path,data] of files){const n=enc.encode(path),v=data instanceof Uint8Array?data:enc.encode(data),sum=crc(v),h=new Uint8Array(30+n.length),d=new DataView(h.buffer);d.setUint32(0,0x04034b50,true);d.setUint16(4,20,true);d.setUint16(6,0x800,true);d.setUint32(14,sum,true);d.setUint32(18,v.length,true);d.setUint32(22,v.length,true);d.setUint16(26,n.length,true);h.set(n,30);chunks.push(h,v);
+ const a=new Uint8Array(46+n.length),b=new DataView(a.buffer);b.setUint32(0,0x02014b50,true);b.setUint16(4,20,true);b.setUint16(6,20,true);b.setUint16(8,0x800,true);b.setUint32(16,sum,true);b.setUint32(20,v.length,true);b.setUint32(24,v.length,true);b.setUint16(28,n.length,true);b.setUint32(42,offset,true);a.set(n,46);central.push(a);offset+=h.length+v.length;cs+=a.length}
+ const end=new Uint8Array(22),d=new DataView(end.buffer);d.setUint32(0,0x06054b50,true);d.setUint16(8,files.length,true);d.setUint16(10,files.length,true);d.setUint32(12,cs,true);d.setUint32(16,offset,true);return new Blob([...chunks,...central,end],{type:'application/zip'});
+}
+export async function exportProject(p){const clean=validateProject(p),files=[['data/project.json',JSON.stringify(clean,null,2)]];for(const a of clean.assets)files.push([a.file,new Uint8Array(await (await getAsset(a)).arrayBuffer())]);download(makeZip(files),'Martin_SIM_project_changes.zip','application/zip')}
