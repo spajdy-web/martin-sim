@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {resetState,advanceCng,tryStartEngine,cngTelltale,sorDisplayMode,driveStep,toggleStationArm,applyDoors,toggleDemand,doorControlAllowed,seedDemand,completePassengers,setLightMode,togglePhotocell,prepareNextTrip,resetVehicleSystems} from '../src/engine/simulation.mjs';
+let s=resetState('sor');const tick=(sec,keys=[])=>{for(let i=0;i<Math.round(sec*60);i++)driveStep(s,1/60,new Set(keys));};
+assert(!s.photocellEnabled&&!s.station&&!s.stationArmed);assert.equal(sorDisplayMode(s),'drive');assert(!doorControlAllowed(s,'Digit1')&&!doorControlAllowed(s,'Comma')&&doorControlAllowed(s,'KeyN'));
+s.battery=true;advanceCng(s,4);assert(cngTelltale(s));assert.equal(tryStartEngine(s),'ok');assert(!cngTelltale(s));
+s.air1=s.air2=9.5;s.airReady=true;s.parking=false;s.gear=1;assert(toggleStationArm(s));assert(!s.station);
+tick(2.2,['ArrowDown','KeyQ']);assert(s.station&&s.stationManual);tick(1);assert(s.station);tick(1.0,['ArrowUp','KeyQ']);assert(!s.station&&s.stationArmed&&s.speed>0);
+tick(2.2,['ArrowDown','KeyQ']);assert(s.station);assert(!toggleStationArm(s));assert(!s.station);
+s.pedal=0;s.speed=0;assert.equal(applyDoors(s,[0],true),'ok');assert(s.station&&sorDisplayMode(s)==='doors');tick(8);assert(s.doors[0]);togglePhotocell(s);tick(6.7);assert(!s.doors[0]);assert(sorDisplayMode(s)==='drive');
+toggleDemand(s);assert(sorDisplayMode(s)==='doors');assert.equal(applyDoors(s,[1],true),'ok');tick(6.7);assert(!s.doors[1]&&s.demandEnabled&&s.station);toggleDemand(s);assert(sorDisplayMode(s)==='drive');tick(.4,['ArrowUp','KeyQ']);assert(!s.station);assert(s.oilTemp>12&&s.drivingTime>0);
+s.speed=0;s.tripSeed=5;seedDemand(s,0);assert(s.accessibleRequest&&s.outsideRequestedDoors[1]);completePassengers(s);assert.equal(s.accessibleRequest,null);
+assert(setLightMode(s,3)&&s.lights&&s.lightMode===3);s.interiorLights=true;
+const next=prepareNextTrip(s);assert(next.lightMode===3&&next.interiorLights&&next.oilTemp===s.oilTemp&&!next.stationManual);
+assert(resetVehicleSystems(s));assert(!s.lightMode&&!s.interiorLights&&!s.stationArmed&&!s.photocellEnabled);
+let u=resetState('urbanway');assert(u.stationManual&&doorControlAllowed(u,'Digit1')&&doorControlAllowed(u,'Comma'));
+console.log('PASS 0.10.001: SOR lifecycle, H arming/full brake/throttle release, mode switches, no automatic closing by default, photocell + persistent demand, requests, thermal/trip values, lights, reset and other bus controls');
