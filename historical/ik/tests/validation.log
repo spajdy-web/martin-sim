@@ -1,0 +1,56 @@
+PASS 280.08 LOD0 dimensions, axle spacing, seat counts and sides
+PASS 280.08 LOD0 finite indexed geometry and unit normals
+PASS 280.08 LOD0 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.08 LOD0 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.08 LOD0 livery, steering, light channels
+PASS 280.08 LOD1 dimensions, axle spacing, seat counts and sides
+PASS 280.08 LOD1 finite indexed geometry and unit normals
+PASS 280.08 LOD1 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.08 LOD1 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.08 LOD1 livery, steering, light channels
+PASS 280.08 LOD2 dimensions, axle spacing, seat counts and sides
+PASS 280.08 LOD2 finite indexed geometry and unit normals
+PASS 280.08 LOD2 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.08 LOD2 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.08 LOD2 livery, steering, light channels
+PASS 280.08 LOD3 dimensions, axle spacing, seat counts and sides
+PASS 280.08 LOD3 finite indexed geometry and unit normals
+PASS 280.08 LOD3 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.08 LOD3 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.08 LOD3 livery, steering, light channels
+PASS 280.10 LOD0 dimensions, axle spacing, seat counts and sides
+PASS 280.10 LOD0 finite indexed geometry and unit normals
+PASS 280.10 LOD0 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.10 LOD0 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.10 LOD0 livery, steering, light channels
+PASS 280.10 LOD1 dimensions, axle spacing, seat counts and sides
+PASS 280.10 LOD1 finite indexed geometry and unit normals
+PASS 280.10 LOD1 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.10 LOD1 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.10 LOD1 livery, steering, light channels
+PASS 280.10 LOD2 dimensions, axle spacing, seat counts and sides
+PASS 280.10 LOD2 finite indexed geometry and unit normals
+PASS 280.10 LOD2 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.10 LOD2 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.10 LOD2 livery, steering, light channels
+PASS 280.10 LOD3 dimensions, axle spacing, seat counts and sides
+PASS 280.10 LOD3 finite indexed geometry and unit normals
+PASS 280.10 LOD3 all independently folding door triangles vs stair boxes through 61 samples
+PASS 280.10 LOD3 articulated mesh continuous closed ring seam, sampled ±35° / ±4°, finite nondegenerate triangles, flange positions and rear steering
+PASS 280.10 LOD3 livery, steering, light channels
+PASS Ikarus_280_08_LOD0_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD0_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD1_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD1_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD2_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD2_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD3_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_08_LOD3_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD0_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD0_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD1_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD1_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD2_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD2_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD3_Blue.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips
+PASS Ikarus_280_10_LOD3_Burgundy.glb GLB 2.0 chunks, index ranges, morph weights, embedded images and named clips

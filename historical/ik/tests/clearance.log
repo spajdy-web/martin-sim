@@ -1,0 +1,16 @@
+PASS {
+  variant: '280.08',
+  seatFootprints: 'pass',
+  wheelUpperEnvelope: 'pass',
+  poses: 7,
+  axles: 3,
+  checkedTyreEnvelopeCandidateTriangles: 470
+}
+PASS {
+  variant: '280.10',
+  seatFootprints: 'pass',
+  wheelUpperEnvelope: 'pass',
+  poses: 7,
+  axles: 3,
+  checkedTyreEnvelopeCandidateTriangles: 470
+}

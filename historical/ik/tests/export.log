@@ -1,0 +1,72 @@
+{
+  variant: '280.08',
+  lod: 0,
+  triangles: 72414,
+  meshes: 208,
+  vertices: 112015,
+  seatCount: 37,
+  bounds: [ 2.8299999237060547, 3.056825330257416, 16.50123405456543 ]
+}
+{
+  variant: '280.08',
+  lod: 1,
+  triangles: 26184,
+  meshes: 181,
+  vertices: 28440,
+  seatCount: 37,
+  bounds: [ 2.8299999237060547, 3.055483033657074, 16.50123405456543 ]
+}
+{
+  variant: '280.08',
+  lod: 2,
+  triangles: 6228,
+  meshes: 102,
+  vertices: 7385,
+  seatCount: 0,
+  bounds: [ 2.8299999237060547, 3.0474998855590822, 16.50123405456543 ]
+}
+{
+  variant: '280.08',
+  lod: 3,
+  triangles: 2082,
+  meshes: 78,
+  vertices: 3034,
+  seatCount: 0,
+  bounds: [ 2.5260000228881836, 3.0474998855590822, 16.50123405456543 ]
+}
+{
+  variant: '280.10',
+  lod: 0,
+  triangles: 77136,
+  meshes: 172,
+  vertices: 128107,
+  seatCount: 57,
+  bounds: [ 2.8299999237060547, 3.056825330257416, 16.50123405456543 ]
+}
+{
+  variant: '280.10',
+  lod: 1,
+  triangles: 25030,
+  meshes: 146,
+  vertices: 27210,
+  seatCount: 57,
+  bounds: [ 2.8299999237060547, 3.055483033657074, 16.50123405456543 ]
+}
+{
+  variant: '280.10',
+  lod: 2,
+  triangles: 5978,
+  meshes: 86,
+  vertices: 6881,
+  seatCount: 0,
+  bounds: [ 2.8299999237060547, 3.0474998855590822, 16.50123405456543 ]
+}
+{
+  variant: '280.10',
+  lod: 3,
+  triangles: 1836,
+  meshes: 62,
+  vertices: 2534,
+  seatCount: 0,
+  bounds: [ 2.5260000228881836, 3.0474998855590822, 16.50123405456543 ]
+}
