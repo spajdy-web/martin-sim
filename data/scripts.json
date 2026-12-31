@@ -13,6 +13,8 @@
   "src/engine/map-world.js",
   "src/engine/map-route.js",
   "src/vehicles/vehicle.js",
+  "src/vehicles/urbanway-r4-model.js",
+  "src/vehicles/urbanway-r4.js",
   "src/vehicles/crossway.js",
   "src/vehicles/sor.js",
   "src/engine/traffic.js",
@@ -24,5 +26,9 @@
   "historical/ik/model.js",
   "historical/sm/model.js",
   "src/vehicles/heritage.js",
+  "src/engine/startup-world.js",
+  "src/engine/startup-routes.js",
+  "src/engine/startup-vehicles.js",
+  "src/engine/startup-environment.js",
   "src/engine/game.js"
 ]

@@ -4,7 +4,7 @@
   "fleet": {
     "urbanway": {
       "campaign": true,
-      "revision": "built-in"
+      "revision": "R4"
     },
     "sor": {
       "campaign": true,
@@ -15,15 +15,15 @@
       "revision": "built-in"
     },
     "sm11": {
-      "campaign": false,
+      "campaign": true,
       "revision": "built-in"
     },
     "ik08": {
-      "campaign": false,
+      "campaign": true,
       "revision": "built-in"
     },
     "ik10": {
-      "campaign": false,
+      "campaign": true,
       "revision": "built-in"
     }
   },
