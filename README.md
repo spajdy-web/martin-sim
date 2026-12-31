@@ -1,4 +1,4 @@
-# Martin SIM — 0.10.020
+# Martin SIM — 0.10.021 · The Driver Experience Update
 
 Samostatný statický webový projekt pre simulátor MHD Martin a Vrútky. Navrhovaný názov repozitára: **martin-sim**.
 
@@ -14,15 +14,16 @@ Lokálne: z koreňa spusti `python3 -m http.server 8000` (Windows alternatíva `
 
 ## Stránky
 
-- `/` – rozcestník, uloženie/export konfigurácie a import JSON, obnovenie publikovanej konfigurácie.
+- `/` – automatické presmerovanie do hry.
+- `/studio/` – samostatný rozcestník projektu, export/import konfigurácie a obnovenie publikovanej konfigurácie. V hre nie je odkaz späť do štúdia.
 - `/game/` – pôvodná hra, kampaň, voľná jazda, zácvik a diagnostika. Dve fyzické zrkadlá; drž 3/4 na pohľad doľava/doprava. Nastavenie „Vypnuté“ vypne odrazy, nie fyzické telesá.
 - `/editor/` – 2D mapa z rovnakých dát ako 3D hra. Výber vrstvy, hľadanie, presun uzlov (vrátane zdieľaných cestných uzlov), editácia značiek OSM, nová cesta z dvoch bodov, obdĺžniková budova, zastávka, umiestnenie importovaného objektu.
-- `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Historické autobusy sú predvolene iba v teste. AI výprava ostáva podľa pôvodnej logiky.
+- `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Všetkých šesť vozidiel je predvolene povolených v kampani, ale vlastníctvo a odomknutie závisí od postupu hráča. Explicitné lokálne nastavenia správcu majú prednosť. Testovací režim sa otvára zo stránky vozidiel. AI výprava používa generáciu hráčovho vozidla.
 - `/import/` – import GLB, náhľad s rotáciou a zoomom, kontrola rozmerov a počtu trojuholníkov, aktualizácia uloženého GLB. Importovaný objekt možno umiestniť na mapu; importované vozidlo možno skúšať ako vizuálnu náhradu nekĺbového vozidla s existujúcimi systémami.
 
 ## Uloženie a zdieľanie
 
-Hra naďalej automaticky ukladá postup v localStorage. Tlačidlá **Uložiť kariéru z menu/počas pauzy** a **Načítať kariéru** v menu pracujú s prenosným JSON. Súbor obsahuje peniaze, kvalifikácie, flotilu, technický stav a ďalšie dosiahnuté kariérne údaje, nie rozpracovanú polohu/čas jazdy. Načítanie nahradí uloženú kampaň po potvrdení. Testovacia jazda nezaúčtuje odmenu do skutočnej kampane.
+Hra naďalej automaticky ukladá postup v localStorage. Tlačidlá **Uložiť kariéru z menu/počas pauzy** a **Načítať kariéru** v menu pracujú s prenosným JSON. Súbor obsahuje peniaze, kvalifikácie, flotilu, technický stav a ďalšie dosiahnuté kariérne údaje, nie rozpracovanú polohu/čas jazdy. Načítanie nahradí uloženú kampaň po potvrdení. Testovacia jazda, samostatná linka a voľná jazda mimo kampane nezaúčtujú odmenu do skutočnej kampane. Zmeny režimu cez palubný počítač v rámci kampane zachovajú vozidlo a jeho technický stav.
 
 Kariéra sa z offline HTML do GitHub Pages sama neprenesie, pretože web má iný origin. Použi export/import kariéry, ak ho starší build ponúka; pri prechode zo staršej verzie bez exportu je potrebné získať pôvodné údaje prehliadača.
 
@@ -37,7 +38,7 @@ Nové GLB objekty na mape sú zatiaľ dekorácie; zmena ciest sa spracuje pôvod
 
 | Cesta | Obsah |
 |---|---|
-| index.html, app/home.js | Rozcestník a správa konfigurácie |
+| index.html, studio/, app/home.js | Presmerovanie do hry, samostatný rozcestník a správa konfigurácie |
 | game/, app/bootstrap.js | Herné HTML, CSS a spustenie |
 | src/engine/ | Fyzika, kamera, AI, mapa, terén, trasy, fázy hry |
 | src/vehicles/ | Vozidlá, zrkadlá, kabíny, historický adaptér |
@@ -60,11 +61,9 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 `npm test`: čistá fyzika, dvere, ekonomika a reset. `npm run test:project`: schéma, GLB, editácia mapy, ZIP a kariéra. Pre smoke testy nainštaluj vývojový balík cez `npm install` a spusti `npm run test:smoke` alebo `npm run test:offline`. Smoke test používa Node + Canvas a reálnu Three.js scénu bez GPU. Staršie číslované testy a nástroje na extrakciu dát sú archivované pre spätnú kompatibilitu dokumentácie; niektoré očakávajú starý jednotný JSON alebo cesty pred migráciou. Aktuálne podporované testy sú vyššie.
 
+- [QA a zmeny 0.10.021](docs/021/QA.md)
 - [QA a zmeny 0.10.020](docs/020/QA.md)
 - [Predchádzajúci build](docs/019/QA.md)
 - [História starších buildov](docs/README_legacy.md)
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
-
-
-temp line

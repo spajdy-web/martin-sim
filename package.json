@@ -6,11 +6,11 @@
     "serve": "python3 -m http.server 8000",
     "test": "node src/test.mjs",
     "offline": "python3 build.py",
-    "test:project": "node tools/test_project20.mjs",
-    "test:smoke": "node tools/test20.cjs --modular",
-    "test:offline": "python3 build.py && node tools/test20.cjs dist/Martin_SIM_0.10.020.html"
+    "test:project": "node tools/test_project21.mjs",
+    "test:smoke": "node tools/test21.cjs --modular",
+    "test:offline": "python3 build.py && node tools/test21.cjs dist/Martin_SIM_0.10.021.html"
   },
-  "version": "0.10.20",
+  "version": "0.10.21",
   "description": "Martin SIM \u2013 modular static simulator and project studio",
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.100"
