@@ -60,7 +60,11 @@ function cracks17(){
 }
 function rig17(parent,cfg,side){
  const T=THREE,h=cfg.historical,sor=cfg===BUS_CONFIG.sor,cross=cfg===BUS_CONFIG.crossway,span=h?(cfg.articulated?.36:.37):sor?.43:cross?.51:.53,w=h?.17:sor?.22:.21,height=h?.29:sor?.54:cross?.43:.46,base=new T.Group(),loose=new T.Group(),elbow=new T.Group(),head=new T.Group();
- base.position.set(side*(h?1.12:1.17),h?2.56:sor?2.76:2.68,-cfg.front+.08);parent.add(base);base.add(loose);loose.add(elbow);elbow.position.set(side*span*.45,0,-.34);elbow.add(head);head.position.set(side*span*.55,h?-.18:-.24,-.26);
+ const urban=cfg===BUS_CONFIG.urbanway,left=side===-1;
+ // Left mirror beside the driver's window; right head farther forward over the windscreen.
+ base.position.set(side*(h?1.12:1.20),urban?(left?2.66:2.66):h?2.56:sor?2.76:2.68,-cfg.front+(left?(urban?.31:.50):.10));parent.add(base);base.add(loose);loose.add(elbow);
+ const extension=left?(urban?-.14:.05):-.51;
+ elbow.position.set(side*span*.45,0,extension*.55);elbow.add(head);head.position.set(side*span*.55,h?-.18:-.24,extension*.45);
  const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:0xaeb4b6,roughness:.35,metalness:.65});
  function box(g,name,x,y,z,a,b,c,mat=dark){const o=new T.Mesh(new T.BoxGeometry(a,b,c),mat);o.position.set(x,y,z);o.name=name;g.add(o);return o}
  const mount=box(base,'mount',0,0,0,.105,.122,.11,dark.clone()),arm=box(loose,'arm',side*span*.225,0,0,span*.45,.036,.042,metal),tip=box(elbow,'arm',side*span*.275,0,0,span*.55,.036,.042,metal);
@@ -69,13 +73,30 @@ function rig17(parent,cfg,side){
  armBetween(arm,new T.Vector3(),elbow.position);
  armBetween(tip,new T.Vector3(),new T.Vector3(head.position.x,0,head.position.z));
  stem.position.z=head.position.z;
- const neutralYaw=side===-1?.20:-.40;
- head.rotation.y=neutralYaw;
+ const id=Object.keys(BUS_CONFIG).find(k=>BUS_CONFIG[k]===cfg)||'urbanway';
+ const eye=driverEyeLocal21({vehicleId:id}),center=base.position.clone().add(elbow.position).add(head.position);
+ // Bisect the ray to the driver and a rearward view down the outside of the bus.
+ // A small outward aim leaves the vehicle flank on the inner edge of the mirror.
+ const neutralQ=new T.Quaternion(),testCam=new T.PerspectiveCamera();
+ const eyeWorld=parent.localToWorld(eye.clone()),flankWorld=parent.localToWorld(new T.Vector3(side*1.24,1.88,cfg.rear-.40));
+ // Calibrate the actual mirror plane to place the rear flank at the inner edge
+ // of its asymmetric frustum. The remaining view is the road and traffic.
+ let lo=-.20,hi=.16;
+ function aim(offset){
+  const back=new T.Vector3(side*offset,-.035,1).normalize();
+  const normal=eye.clone().sub(center).normalize().add(back).normalize();
+  neutralQ.setFromRotationMatrix(new T.Matrix4().lookAt(normal,new T.Vector3(),new T.Vector3(0,1,0)));
+  head.quaternion.copy(neutralQ);head.updateWorldMatrix(true,true);
+  reflectCamera20(testCam,{face},eyeWorld,300);testCam.updateMatrixWorld(true);
+  return side*flankWorld.clone().project(testCam).x;
+ }
+ for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(aim(mid)>.76)hi=mid;else lo=mid;}
+ aim((lo+hi)/2);
  const crack=new T.Mesh(new T.PlaneGeometry(w-.017,height-.021),cracks17());head.add(crack);crack.position.z=.048;
  let key='',drop=null;const nominal=new T.Vector3();face.updateWorldMatrix(true,false);parent.worldToLocal(face.getWorldPosition(nominal));
  function apply(d){
  const k=[d.level,d.turn,d.bend,d.tilt].join();if(key===k)return;key=k;
- loose.rotation.y=-side*d.turn;elbow.rotation.set(0,-side*d.bend,side*d.tilt);head.rotation.y=neutralYaw+side*d.bend*.83;
+ loose.rotation.y=-side*d.turn;elbow.rotation.set(0,-side*d.bend,side*d.tilt);head.quaternion.copy(neutralQ).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*d.bend*.83));
  mount.material.color.setHex(d.attached?0x202428:0x815b42);crack.visible=d.level>=3;
  if(drop){drop.removeFromParent();drop=null}
  loose.visible=true;
@@ -138,7 +159,7 @@ function mirrors17(dt){
    const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
    rig.feed=new THREE.Mesh(geo,mat);rig.feed.position.z=.0047;rig.face.add(rig.feed)
   }
-  rig.feed.visible=playing&&settings.mirrors!=='off'&&perfFlags.mirrors&&renderMode==='webgl'&&d.attached;
+  rig.feed.material.map=m.target.texture;rig.feed.visible=playing&&settings.mirrors!=='off'&&perfFlags.mirrors&&renderMode==='webgl'&&d.attached;
   rig.base.visible=true;
 
  }
@@ -175,22 +196,22 @@ function bind17(){
  $('board17').onclick=()=>showBoards17=!showBoards17;
  $('lod17').onchange=()=>lod17=+$('lod17').value;
  $('up17').onclick=()=>gear17(1);$('down17').onclick=()=>gear17(-1);
- window.addEventListener('keydown',e=>{if(test17&&playing&&!paused&&!e.repeat&&['BracketLeft','BracketRight'].includes(e.code))gear17(e.code==='BracketLeft'?-1:1)});
+ window.addEventListener('keydown',e=>{if(playing&&s.manual&&!paused&&!e.repeat&&['BracketLeft','BracketRight'].includes(e.code))gear17(e.code==='BracketLeft'?-1:1)});
  for(let i=0;i<4;i++)$('door17'+i).onclick=()=>{if(i<s.doors.length&&Math.abs(s.speed)<.1){s.doors[i]=!s.doors[i];s.doorCloseTimers[i]=0;updateStation(s)}};
  $('lamp17').onclick=()=>{s.lightMode=(s.lightMode+1)%4;s.lights=!!s.lightMode};
  $('flash17').onclick=()=>s.indicator=s.indicator?0:3;
  $('room17').onclick=()=>s.interiorLights=!s.interiorLights;
 }
 function menu17(){
- $('setup17').classList.toggle('hidden',!test17);
- $('test17').textContent=test17?'Ukončiť testovací režim':'Testovací režim · historické vozy';
+ const historical=!!BUS_CONFIG[$('vehicle').value]?.historical; $('setup17').classList.toggle('hidden',!test17&&(!historical||menuMode21==='home'));$('run17').classList.toggle('hidden',!test17);$('emptyLabel21').classList.toggle('hidden',!test17);
+ $('test17').classList.toggle('hidden',!test17);$('test17').textContent=test17?'Ukončiť testovací režim':'Testovací režim · historické vozy';
  for(const o of Array.from($('vehicle').options))if(BUS_CONFIG[o.value]?.historical)o.hidden=!availableVehicle(o.value);
- if(!test17)return;
  const id=$('vehicle').value;
  $('paint17').options[0].textContent=id==='sm11'?'Červeno-krémová':'Bordová';
  $('paint17').options[1].textContent=id==='sm11'?'Olivovo-krémová':'Modrá';
  $('paint17').disabled=!BUS_CONFIG[id]?.historical;
  $('assist17').disabled=!id.startsWith('ik');
+ if(!test17)return;
  $('modeInfo').innerHTML='<b>Test vozidla</b> · Bez zápisu do kariéry. Diagnostiku otvoríš cez Test. Manuálne radenie [ a ].';
  $('start').disabled=false;$('start').textContent='Začať test →';
 }
@@ -206,9 +227,9 @@ function dial18(m,max,unit){
   const t=i/n,a=.77*Math.PI+4.54*t,major=i%(max===25?5:n/4)===0;
   x.strokeStyle=(unit.startsWith('bar')&&t<.55||unit==='°C'&&t>.85||unit==='x100'&&t>.85)?'#ec7154':'#fff9e3';x.lineWidth=major?9:4;
   x.beginPath();for(const r of [major?185:211,233])x.lineTo(r*Math.cos(a),r*Math.sin(a));x.stroke();
-  if(major){x.font='bold 59px Arial';x.fillText(Math.round(t*max),140*Math.cos(a),140*Math.sin(a),94)}
+  if(major){x.font='bold 70px Arial';x.fillText(Math.round(t*max),140*Math.cos(a),140*Math.sin(a),94)}
  }
- x.font='bold 43px Arial';x.fillText(unit,0,174,175);m.map.needsUpdate=true;
+ x.font='bold 48px Arial';x.fillText(unit,0,174,175);m.map.needsUpdate=true;
 }
 function legend18(parent,index,sm){
  const c=document.createElement('canvas');c.width=128;c.height=100;const x=c.getContext('2d');
@@ -223,8 +244,8 @@ function legend18(parent,index,sm){
  else if(type==='dash'){x.beginPath();x.arc(64,68,42,Math.PI,2*Math.PI);x.stroke();line(64,68,83,41)}
  else{x.font='bold 57px Arial';x.fillText(type==='park'?'Ⓟ':'bar',64,69)}
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
- const o=new THREE.Mesh(new THREE.PlaneGeometry(sm?.064:.052,sm?.05:.038),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));
- o.rotation.y=Math.PI;o.position.set(0,sm?-.023:0,sm?-.004:-.014);o.name='Symbol_'+type;parent.add(o)
+ const o=new THREE.Mesh(new THREE.PlaneGeometry(sm?.071:.060,sm?.055:.044),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));
+ o.rotation.y=Math.PI;o.position.set(0,sm?-.023:0,sm?-.004:-.014);o.name='Symbol_'+type;o.renderOrder=4;parent.add(o)
 }
 function prepareCab18(a,sm){
  const ranges=sm?[[80,'km/h'],[10,'bar I'],[10,'bar II'],[120,'°C'],[4,'palivo']]:[[25,'x100'],[100,'km/h'],[10,'bar I'],[10,'bar II']];

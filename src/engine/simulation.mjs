@@ -324,10 +324,25 @@ export function driveBlock(s){
 export function score(s){return Math.round(Object.entries(SCORE_WEIGHTS).reduce((sum,[k,w])=>sum+clamp(s.scores[k],0,100)*w,0));}
 export function finalResult(s,total,planned=24*60){const delay=Math.max(0,Math.round(s.elapsed-planned));s.scores.schedule=clamp(100-Math.max(0,delay)/12,0,100);const points=score(s),reasons=[];if(s.served!==total||s.missed>0)reasons.push('Neobslúžené zastávky '+(total-s.served));if(delay>240)reasons.push('Meškanie '+signedTime(delay)+' (limit 4 min)');if(points<75)reasons.push('Hodnotenie '+points+' % (minimum 75 %)');if(s.collisions>=3)reasons.push('Opakované zavinené kontakty / záchrany ('+s.collisions+')');return {delay,score:points,passed:!reasons.length,reasons};}
 export function signedTime(seconds){const n=Math.round(seconds);return (n<0?'−':'+')+Math.floor(Math.abs(n)/60).toString().padStart(2,'0')+':'+(Math.abs(n)%60).toString().padStart(2,'0');}
-export const newCareer=()=>({balance:200,trialPassed:false,failed:false,owned:{urbanway:true,ikarus:false},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},awardedTrips:[]});
+// Campaign progression: all three conditions are checked atomically.
+export const CAREER_FLEET21=[
+ {id:'sm11',price:0,km:0,pax:0,era:0},
+ {id:'ik08',price:450,km:18,pax:80,era:1},
+ {id:'ik10',price:650,km:30,pax:140,era:1},
+ {id:'crossway',price:1250,km:65,pax:300,era:2},
+ {id:'urbanway',price:2200,km:120,pax:550,era:3},
+ {id:'sor',price:2500,km:155,pax:700,era:3}
+];
+export function canPurchase21(c,id){const t=CAREER_FLEET21.find(v=>v.id===id);return !!t&&!c.failed&&!c.owned[id]&&c.balance>=t.price&&c.km>=t.km&&c.carried>=t.pax;}
+export function purchase21(c,id){if(!canPurchase21(c,id))return false;c.balance-=CAREER_FLEET21.find(v=>v.id===id).price;c.owned[id]=true;return true;}
+export function fleetEra21(id){return CAREER_FLEET21.find(v=>v.id===id)?.era??3;}
+export const newCareer=()=>({progression:21,km:0,balance:200,trialPassed:false,failed:false,owned:{sm11:true},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},awardedTrips:[]});
 export function normalizeCareer(value){
  const c=newCareer();if(!value||typeof value!=='object')return c;
- for(const k of ['carried','bestForward','bestReverse'])c[k]=Math.max(0,Number(value[k])||0);c.balance=Number.isFinite(value.balance)?value.balance:200;c.trialPassed=value.trialPassed===true||value.forward===true||value.reverse===true;c.failed=value.failed===true||c.balance<=-100;c.owned={urbanway:true,ikarus:value.owned?.ikarus===true};
+ for(const k of ['carried','bestForward','bestReverse'])c[k]=Math.max(0,Number(value[k])||0);c.balance=Number.isFinite(value.balance)?value.balance:200;c.trialPassed=value.trialPassed===true||value.forward===true||value.reverse===true;c.failed=value.failed===true||c.balance<=-100;c.owned={sm11:true};for(const id of Object.keys(BUS_CONFIG))if(value.owned?.[id]===true)c.owned[id]=true;
+ if(value.owned?.ikarus)c.owned.ik08=true;
+ if(value.progression!==21&&!value.owned)c.owned.urbanway=true;
+ c.km=Math.max(0,Number.isFinite(value.km)?value.km:Object.values(value.fleet||{}).reduce((a,v)=>a+Math.max(0,Number(v?.odometer)||0),0));
  for(const k of ['forward','reverse'])c[k]=value[k]===true;
  for(const id of Object.keys(BUS_CONFIG)){if(value.fleet&&value.fleet[id])c.fleet[id]=normalizeVehicleCare(id,value.fleet[id]);}
  for(const id of Object.keys(value.qualifications||{})){const q=value.qualifications?.[id];if(q)c.qualifications[id]={forward:q.forward===true,reverse:q.reverse===true,bestForward:Number(q.bestForward)||0,bestReverse:Number(q.bestReverse)||0};}

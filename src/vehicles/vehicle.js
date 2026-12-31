@@ -168,7 +168,7 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
  const pc=new THREE.Group();pc.name="Trip computer";cab.add(pc);
  roundBox(panel,1.09,1.15,.06,0,0,-.045,screenFrame,.02);
  const display=new THREE.Mesh(new THREE.PlaneGeometry(1,1),dashMat);panel.add(display);
- roundBox(pc,1.10,1.14,.065,0,0,-.046,screenFrame,.022);pc.add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),pcMat));if(isUrban){const brand=new THREE.Mesh(new THREE.PlaneGeometry(.54,.075),canvasMaterial(textCanvas(280,40,'Martintek',{size:27,bg:'#202826',color:'#b8c2bb'})));brand.position.set(0,-.55,.006);pc.add(brand);}
+ roundBox(pc,1.10,1.14,.065,0,0,-.046,screenFrame,.022);const pcScreen=new THREE.Mesh(new THREE.PlaneGeometry(1,1),pcMat);pc.add(pcScreen);pcScreen.userData.action='pc-open';controls.push(pcScreen);if(isUrban){const brand=new THREE.Mesh(new THREE.PlaneGeometry(.54,.075),canvasMaterial(textCanvas(280,40,'Martintek',{size:27,bg:'#202826',color:'#b8c2bb'})));brand.position.set(0,-.55,.006);pc.add(brand);}
  // Low curved-profile dashboard base, ventilation housings and narrow A-pillars.
  const dashboardBase=roundBox(cab,3.64,.21,.53,.18,-1.13,-1.92,trim,.08);
  const pillarL=roundBox(cab,.048,2.15,.11,-2.00,.02,-2.07,trim,.02);
@@ -419,7 +419,7 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
   if(mirrorMode==='off')return;
   const reduced=mirrorMode==='reduced',range=mirrorRange20(mirrorMode),rigs=bus.live18;
   if(!rigs)return;
-  const feeds=Object.values(rigs).map(r=>r.feed),visible=feeds.map(o=>o.visible);
+  const feeds=Object.values(rigs).map(r=>r.feed).filter(Boolean),visible=feeds.map(o=>o.visible);
   const oldBus=bus.visible,prev=renderer.getRenderTarget(),oldAuto=renderer.autoClear;
   bus.visible=true;renderer.autoClear=true;feeds.forEach(o=>o.visible=false);
   try{

@@ -12,14 +12,27 @@ function makeDistantBus(silhouette=false,type='sor'){
  return {bus,update};
 }
 function busVisualLOD(distance,old){const cuts=[180,330,450,700];if(old==null||old<0)return distance<180?0:distance<330?1:distance<450?2:distance<700?3:-1;let l=old;while(l>0&&distance<cuts[l-1])l--;while(l<4&&distance>cuts[l]+(l===3?0:10))l++;return l===4?-1:l;}
-function weightedBusType(u,playerId){if(playerId==='crossway')return 'crossway';return u<35/45?'urbanway':'sor';}
+function weightedBusType(u,playerId){
+ const era=fleetEra21(playerId);return era===0?'sm11':era===1?(u<.65?'ik08':'ik10'):era===2?'crossway':u<35/45?'urbanway':'sor';
+}
+function makeHistoricAI21(type,lod){
+ const sm=type==='sm11',a=sm?SM17.make(Math.max(1,lod)):IK17.make(Math.max(1,lod),type==='ik10'?'280.10':'280.08'),bus=new THREE.Group(),cfg=BUS_CONFIG[type];
+ a.root.rotation.y=Math.PI;a.root.position.z=sm?-2.27:.39;bus.add(a.root);const door=[0,0,0,0];let phase=0;
+ function update(s,dt){
+  bus.position.set(s.x,s.y,s.z);bus.rotation.y=-s.yaw;
+  for(let i=0;i<4;i++)door[i]=approach(door[i],Number(!!s.doors[i]),dt*1.25);
+  a.apply({livery:0,doorPos:type==='ik10'?[door[0],0,door[1],0]:door,marker:true,low:true,brake:s.pedal<0,yaw:-(s.articulation||0)*180/Math.PI,saloon:localDaylight<.4,blink:true},dt);
+ }
+ return {bus,update,historicAI:true};
+}
 function buildBusTraffic(world,scene,catalog,lineRoute){
  const buses=[],pool=[],history=new Map(),count=10;let groups=null,rng=1,active=false,refresh=0;
  function rand(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;}
  function interval(){return 300+rand()*300;}
  function ensureRoutes(){if(groups)return;groups=new Map();for(const v of catalog)for(let i=0;i<v.ids.length;i++){try{const r=lineRoute(v.id,i?'reverse':'forward');if(r.stops.length<2)continue;const line=String(r.line).match(/^\d+/)?.[0]||v.id.replace(/short$/,'').split('-')[0],key=line+':'+i;if(!groups.has(key))groups.set(key,{key,rows:[],next:0,retry:0});groups.get(key).rows.push({route:r,variant:v.id,dir:i,key});}catch(e){}}}
  function ensurePool(){if(pool.length)return;for(let i=0;i<count;i++)pool.push({models:{}});}
- function visual(m,lod,type){const key=type+':'+lod;if(!m.models[key]){const v=type==='crossway'?makeCrossway(Math.min(lod,2)):type==='urbanway'?(lod===0&&typeof makeUrbanway==='function'?makeUrbanway():makeDistantBus(lod===3,type)):(lod<2?makeSOR(lod):makeDistantBus(lod===3,type));if(type==='crossway')batchAmbientBus(v.bus,'crossway:'+Math.min(lod,2),true);if(type==='urbanway'&&lod===0&&typeof batchAmbientBus==='function')batchAmbientBus(v.bus,'urbanway');v.bus.visible=false;v.visualLOD=lod;v.busType=type;m.models[key]=v;}return m.models[key];}
+ function visualKey21(type,lod){return type+':'+((type==='urbanway'||BUS_CONFIG[type]?.historical)?Math.max(1,lod):lod)}
+ function visual(m,lod,type){const key=visualKey21(type,lod);if(!m.models[key]){const v=BUS_CONFIG[type]?.historical?makeHistoricAI21(type,lod):type==='crossway'?makeCrossway(Math.min(lod,2)):type==='urbanway'?makeUrbanwayR4(false,Math.max(1,lod)):(lod<2?makeSOR(lod):makeDistantBus(lod===3,type));if(type==='crossway')batchAmbientBus(v.bus,'crossway:'+Math.min(lod,2),true);v.bus.visible=false;v.visualLOD=lod;v.busType=type;m.models[key]=v;}return m.models[key];}
  function hide(m){if(m.current){m.current.bus.visible=false;m.current.bus.removeFromParent();}m.current=null;}
  function lodFor(distance,old){return busVisualLOD(distance,old);}
  // Lane target based on route direction. The virtual progress measures the bus centre.
@@ -31,7 +44,7 @@ function buildBusTraffic(world,scene,catalog,lineRoute){
   if(dist<50||buses.some(v=>v&&Math.hypot(v.x-p.x,v.z-p.z)<38)||cars.some(v=>v&&Math.hypot(v.x-p.x,v.z-p.z)<18)||world.drivableAt(p.x,p.z,p.y)<.2)return null;
   const same=buses.filter(v=>v&&v.key===row.key);if(same.length>=2||same.some(v=>v.route===r&&Math.abs(v.progress-progress)<500))return null;
   Object.assign(b,p,{index:i,busType:weightedBusType(rand(),s.vehicleId),model:'MHD '+r.line,length:12,width:2.55,speed:initial?4+rand()*4:0,doors:[false,false,false],wait:0,dwell:0,servedControl:null,controlWait:0,pedal:0,indicator:0,lights:true,lod:-1});
-  b.next=initial?r.stops.findIndex(st=>st.s>progress+5):0;if(b.next<0)return null;
+  const cfg=BUS_CONFIG[b.busType];b.length=cfg.front+cfg.rear;b.doors=Array(cfg.doors).fill(false);b.next=initial?r.stops.findIndex(st=>st.s>progress+5):0;if(b.next<0)return null;
   b.departAt=initial?time-(r.stops[Math.max(0,b.next-1)].time||0):time;return b;
  }
  function reset(s,seed,time=0){rng=seed||1;buses.length=count;buses.fill(null);history.clear();active=true;refresh=0;ensureRoutes();ensurePool();for(const m of pool)hide(m);
@@ -63,9 +76,9 @@ function buildBusTraffic(world,scene,catalog,lineRoute){
    const p=b.route.at(b.progress),next=b.route.at(Math.min(b.route.length,b.progress+13)),turn=Math.acos(clamp(p.tx*next.tx+p.tz*next.tz,-1,1));
    let target=Math.min(13.5,(parseInt(p.profile.maxspeed)||50)/3.6,turn>.60?5.0:turn>.35?9.0:13.5);
    if(st)target=Math.min(target,Math.sqrt(Math.max(0,2*1.35*(remain-.45))));
-   let nearestAhead=Infinity;for(const part of parts){const dx=part.x-b.x,dz=part.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&lat<2.8&&Math.abs((s.y||0)-b.y)<2.4)nearestAhead=Math.min(nearestAhead,along-6-part.halfL);}
+   let nearestAhead=Infinity;for(const part of parts){const dx=part.x-b.x,dz=part.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&lat<2.8&&Math.abs((s.y||0)-b.y)<2.4)nearestAhead=Math.min(nearestAhead,along-b.length/2-part.halfL);}
    if(nearestAhead<28)target=Math.min(target,Math.max(0,s.speed*Math.cos(s.yaw-b.yaw)+(nearestAhead-4)*.36));
-   for(const other of nearbyVehicles){if(!other||other===b||Math.abs(other.y-b.y)>2.6)continue;let dx=other.x-b.x,dz=other.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&along<35&&lat<2.5)target=Math.min(target,Math.max(0,other.speed*Math.max(0,Math.cos(other.yaw-b.yaw))+(along-6-other.length/2-3.2)*.38));}
+   for(const other of nearbyVehicles){if(!other||other===b||Math.abs(other.y-b.y)>2.6)continue;let dx=other.x-b.x,dz=other.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&along<35&&lat<2.5)target=Math.min(target,Math.max(0,other.speed*Math.max(0,Math.cos(other.yaw-b.yaw))+(along-b.length/2-other.length/2-3.2)*.38));}
    const scanDist=Math.hypot(b.x-s.x,b.z-s.z);if(time>=(b.scanAt||0)){b.ctl=world.controlAhead(b.x,b.z,fx,fz,48,b.y);b.scanAt=time+(scanDist<60?.10:scanDist<180?.25:.55);}const ctl=b.ctl;if(ctl){const c=ctl.control,dist=(c.x-b.x)*fx+(c.z-b.z)*fz-6.1;let stop=false;if(c.kind==='signal'||c.kind==='rail')stop=['red','redamber'].includes(world.signalState(c,time))||world.signalState(c,time)==='amber'&&dist>b.speed*b.speed/4;else if(c.kind==='stop'&&b.servedControl!==c.id){stop=true;if(dist<1.6&&b.speed<.3){b.controlWait+=dt;if(b.controlWait>1){b.servedControl=c.id;stop=false;}}}if(stop)target=Math.min(target,Math.sqrt(Math.max(0,2*1.4*(dist-.3))));}else{b.servedControl=null;b.controlWait=0;}
    if(b.dwell>0){b.dwell-=dt;target=0;b.doors.fill(true);if(b.dwell<=0){b.doors.fill(false);b.next++;if(!b.route.stops[b.next])b.terminal=true;}}
    else if(st&&remain<1.4&&b.speed<.38){b.progress=st.s-.4;b.dwell=b.next===b.route.stops.length-1?6+rand()*4:clamp(b.departAt+st.time-time,5,16)+2;b.doors.fill(true);b.passengers=Math.max(0,Math.min(80,(b.passengers||15)+Math.floor(rand()*12)-5));target=0;}
@@ -75,15 +88,15 @@ function buildBusTraffic(world,scene,catalog,lineRoute){
    b.stuck=b.speed<.25&&b.dwell<=0&&!b.terminal?(b.stuck||0)+dt:0;
    if(b.stuck>90&&Math.hypot(b.x-s.x,b.z-s.z)>110){buses[i]=null;hide(m);continue;}
    // Rear axle used by render models, centre used by collision calculations.
-   const renderState={...b,x:b.x-Math.sin(b.yaw)*2.60,z:b.z+Math.cos(b.yaw)*2.60,steer:0,battery:true,lights:true,lightMode:2,gear:1};
+   const cfg=BUS_CONFIG[b.busType],offset=(cfg.front-cfg.rear)/2,prev=b.route.at(Math.max(0,b.progress-5)),rearYaw=Math.atan2(prev.tx,-prev.tz),articulation=cfg.articulated?clamp(Math.atan2(Math.sin(rearYaw-b.yaw),Math.cos(rearYaw-b.yaw)),-.60,.60):0;const renderState={...b,x:b.x-Math.sin(b.yaw)*offset,z:b.z+Math.cos(b.yaw)*offset,articulation,steer:0,battery:true,lights:true,lightMode:2,gear:1};
    const distance=Math.min(Math.hypot(b.x-cam.x,b.z-cam.z),Math.hypot(b.x-s.x,b.z-s.z)),lod=lodFor(distance,b.lod);b.lod=lod;
    if(lod<0){hide(m);continue;}
-   const key=b.busType+':'+lod;let model=m.models[key];
+   const key=visualKey21(b.busType,lod);let model=m.models[key];
    // Build at most one new AI bus model per frame; retain the visible fallback.
    if(!model&&builds<1){model=visual(m,lod,b.busType);builds++;}
    if(!model)model=m.current;
-   if(model&&lod===1&&distance<240&&!m.models[b.busType+':0']&&builds<1){visual(m,0,b.busType);builds++;}
-   if(model){if(typeof glowSprite==='function'){if(!model.glows){const cfg=configFor({vehicleId:model.busType||b.busType||'urbanway'}),f=model.visualLOD>=2||model.busType==='urbanway'&&model.visualLOD>0?8.89:cfg.front+.13,back=model.visualLOD>=2||model.busType==='urbanway'&&model.visualLOD>0?3.42:cfg.rear+.13;model.glows=[-1,1].flatMap(side=>[{front:true,g:glowSprite(0xffefcf,1.15),side},{front:false,g:glowSprite(0xff322c,.8),side}]);for(const l of model.glows){l.g.position.set(l.side*.93,.87,l.front?-f-.12:back+.10);model.bus.add(l.g);if(l.front){l.lens=new THREE.Mesh(new THREE.PlaneGeometry(.21,.14),new THREE.MeshBasicMaterial({color:0xfff0ce,toneMapped:false,side:THREE.DoubleSide}));l.lens.position.set(l.side*.93,.87,-f);model.bus.add(l.lens);}}}for(const l of model.glows){l.g.visible=localGlowEnabled&&distance<220&&(l.front?true:b.pedal<0||localDaylight<.72);if(l.lens)l.lens.visible=true;}}if(m.current!==model){hide(m);m.current=model;scene.add(model.bus);}model.bus.visible=true;model.update(renderState,dt,b.route.line+'  '+b.route.stops.at(-1).name.toUpperCase());}
+   if(model&&lod===1&&distance<240&&!m.models[visualKey21(b.busType,0)]&&builds<1){visual(m,0,b.busType);builds++;}
+   if(model){if(typeof glowSprite==='function'&&!model.urbanR4&&!model.historicAI){if(!model.glows){const cfg=configFor({vehicleId:model.busType||b.busType||'urbanway'}),f=model.visualLOD>=2||model.busType==='urbanway'&&model.visualLOD>0?8.89:cfg.front+.13,back=model.visualLOD>=2||model.busType==='urbanway'&&model.visualLOD>0?3.42:cfg.rear+.13;model.glows=[-1,1].flatMap(side=>[{front:true,g:glowSprite(0xffefcf,1.15),side},{front:false,g:glowSprite(0xff322c,.8),side}]);for(const l of model.glows){l.g.position.set(l.side*.93,.87,l.front?-f-.12:back+.10);model.bus.add(l.g);if(l.front){l.lens=new THREE.Mesh(new THREE.PlaneGeometry(.21,.14),new THREE.MeshBasicMaterial({color:0xfff0ce,toneMapped:false,side:THREE.DoubleSide}));l.lens.position.set(l.side*.93,.87,-f);model.bus.add(l.lens);}}}for(const l of model.glows){l.g.visible=localGlowEnabled&&distance<220&&(l.front?true:b.pedal<0||localDaylight<.72);if(l.lens)l.lens.visible=true;}}if(m.current!==model){hide(m);m.current=model;scene.add(model.bus);}model.bus.visible=true;model.update(renderState,dt,b.route.line+'  '+b.route.stops.at(-1).name.toUpperCase());}
 
   }
  }
