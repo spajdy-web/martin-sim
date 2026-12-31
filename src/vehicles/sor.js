@@ -42,6 +42,7 @@ function makeSOR(lod=0,player=false){
    let mat=p.mat;
    if(/destination pixel matrix/.test(mat.name)){const c=textCanvas(768,148,'MHD',{size:64,bg:'#111c17',color:'#f5e8a8'}),tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide});signs.push({c,tex,rear:/Rear/.test(p.mat.name)});}
    else if(/Headlamp optical unit|Tail lamp optical unit|Side amber marker/.test(o.name)){mat=mat.clone();lamps.push({mat,base:mat.color.clone(),baseEmissive:mat.emissive.clone(),name:o.name,kind:/reverse|white|clear/i.test(mat.name)&&o.name.startsWith('Tail')?'reverse':/amber/i.test(mat.name)||o.name.startsWith('Side')?'indicator':o.name.startsWith('Headlamp')?'head':'brake',side:(o.position.x||((p.geo.boundingBox||(()=>{p.geo.computeBoundingBox();return p.geo.boundingBox;})()).min.x+(p.geo.boundingBox.max.x))*.5)<0?-1:1});}
+   if(player&&mat.transparent&&/glass|glazing/i.test(mat.name)){mat=mat.clone();mat.opacity=Math.min(mat.opacity,.17);mat.depthWrite=false;}
    const clean=player&&/^Static (Satin aluminium|Black painted mask)$/.test(o.name);
    o.add(new THREE.Mesh(clean?stripSOR18(p.geo):p.geo,mat));
   }

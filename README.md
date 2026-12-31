@@ -1,4 +1,4 @@
-# Martin SIM — 0.10.021 · The Driver Experience Update
+# Martin SIM — 0.10.022 · Cockpit & Mirrors Hotfix
 
 Samostatný statický webový projekt pre simulátor MHD Martin a Vrútky. Navrhovaný názov repozitára: **martin-sim**.
 
@@ -16,9 +16,9 @@ Lokálne: z koreňa spusti `python3 -m http.server 8000` (Windows alternatíva `
 
 - `/` – automatické presmerovanie do hry.
 - `/studio/` – samostatný rozcestník projektu, export/import konfigurácie a obnovenie publikovanej konfigurácie. V hre nie je odkaz späť do štúdia.
-- `/game/` – pôvodná hra, kampaň, voľná jazda, zácvik a diagnostika. Dve fyzické zrkadlá; drž 3/4 na pohľad doľava/doprava. Nastavenie „Vypnuté“ vypne odrazy, nie fyzické telesá.
+- `/game/` – pôvodná hra, kampaň, voľná jazda, zácvik a diagnostika. Dve fyzické zrkadlá; drž 3/4 na pohľad doľava/doprava. Pri podržanom 3/4 použi Ctrl + šípky na jemné nastavenie, Ctrl + Home vráti výrobný uhol bez opravy poškodenia. Nastavenie „Vypnuté“ vypne odrazy, nie fyzické telesá.
 - `/editor/` – 2D mapa z rovnakých dát ako 3D hra. Výber vrstvy, hľadanie, presun uzlov (vrátane zdieľaných cestných uzlov), editácia značiek OSM, nová cesta z dvoch bodov, obdĺžniková budova, zastávka, umiestnenie importovaného objektu.
-- `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Všetkých šesť vozidiel je predvolene povolených v kampani, ale vlastníctvo a odomknutie závisí od postupu hráča. Explicitné lokálne nastavenia správcu majú prednosť. Testovací režim sa otvára zo stránky vozidiel. AI výprava používa generáciu hráčovho vozidla.
+- `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Všetkých šesť vozidiel je predvolene povolených v každom hernom režime, ale vlastníctvo a odomknutie závisí od postupu hráča. Explicitné lokálne nastavenia správcu majú prednosť. Testovací režim sa otvára zo stránky vozidiel. AI výprava používa generáciu hráčovho vozidla.
 - `/import/` – import GLB, náhľad s rotáciou a zoomom, kontrola rozmerov a počtu trojuholníkov, aktualizácia uloženého GLB. Importovaný objekt možno umiestniť na mapu; importované vozidlo možno skúšať ako vizuálnu náhradu nekĺbového vozidla s existujúcimi systémami.
 
 ## Uloženie a zdieľanie
@@ -61,6 +61,7 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 `npm test`: čistá fyzika, dvere, ekonomika a reset. `npm run test:project`: schéma, GLB, editácia mapy, ZIP a kariéra. Pre smoke testy nainštaluj vývojový balík cez `npm install` a spusti `npm run test:smoke` alebo `npm run test:offline`. Smoke test používa Node + Canvas a reálnu Three.js scénu bez GPU. Staršie číslované testy a nástroje na extrakciu dát sú archivované pre spätnú kompatibilitu dokumentácie; niektoré očakávajú starý jednotný JSON alebo cesty pred migráciou. Aktuálne podporované testy sú vyššie.
 
+- [QA a zmeny 0.10.022](docs/022/QA.md)
 - [QA a zmeny 0.10.021](docs/021/QA.md)
 - [QA a zmeny 0.10.020](docs/020/QA.md)
 - [Predchádzajúci build](docs/019/QA.md)

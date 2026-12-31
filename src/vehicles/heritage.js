@@ -59,11 +59,11 @@ function cracks17(){
  return new THREE.MeshBasicMaterial({map:crackMap17,transparent:true,depthWrite:false})
 }
 function rig17(parent,cfg,side){
- const T=THREE,h=cfg.historical,sor=cfg===BUS_CONFIG.sor,cross=cfg===BUS_CONFIG.crossway,span=h?(cfg.articulated?.36:.37):sor?.43:cross?.51:.53,w=h?.17:sor?.22:.21,height=h?.29:sor?.54:cross?.43:.46,base=new T.Group(),loose=new T.Group(),elbow=new T.Group(),head=new T.Group();
- const urban=cfg===BUS_CONFIG.urbanway,left=side===-1;
- // Left mirror beside the driver's window; right head farther forward over the windscreen.
- base.position.set(side*(h?1.12:1.20),urban?(left?2.66:2.66):h?2.56:sor?2.76:2.68,-cfg.front+(left?(urban?.31:.50):.10));parent.add(base);base.add(loose);loose.add(elbow);
- const extension=left?(urban?-.14:.05):-.51;
+ const T=THREE,h=cfg.historical,sor=cfg===BUS_CONFIG.sor,cross=cfg===BUS_CONFIG.crossway,w=h?.17:sor?.22:.21,height=h?.29:sor?.54:cross?.43:.46,base=new T.Group(),loose=new T.Group(),elbow=new T.Group(),head=new T.Group();
+ const id=Object.keys(BUS_CONFIG).find(k=>BUS_CONFIG[k]===cfg)||'urbanway',profile=cockpitProfile22(id);
+ const [x,y,z,span,extension]=side===-1?profile.left:profile.right;
+ base.position.set(x,y,z);parent.add(base);base.add(loose);loose.add(elbow);
+ // Mount plate intersects a real corner panel; both continuous arm sections reach the head.
  elbow.position.set(side*span*.45,0,extension*.55);elbow.add(head);head.position.set(side*span*.55,h?-.18:-.24,extension*.45);
  const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:0xaeb4b6,roughness:.35,metalness:.65});
  function box(g,name,x,y,z,a,b,c,mat=dark){const o=new T.Mesh(new T.BoxGeometry(a,b,c),mat);o.position.set(x,y,z);o.name=name;g.add(o);return o}
@@ -73,7 +73,6 @@ function rig17(parent,cfg,side){
  armBetween(arm,new T.Vector3(),elbow.position);
  armBetween(tip,new T.Vector3(),new T.Vector3(head.position.x,0,head.position.z));
  stem.position.z=head.position.z;
- const id=Object.keys(BUS_CONFIG).find(k=>BUS_CONFIG[k]===cfg)||'urbanway';
  const eye=driverEyeLocal21({vehicleId:id}),center=base.position.clone().add(elbow.position).add(head.position);
  // Bisect the ray to the driver and a rearward view down the outside of the bus.
  // A small outward aim leaves the vehicle flank on the inner edge of the mirror.
@@ -94,9 +93,10 @@ function rig17(parent,cfg,side){
  aim((lo+hi)/2);
  const crack=new T.Mesh(new T.PlaneGeometry(w-.017,height-.021),cracks17());head.add(crack);crack.position.z=.048;
  let key='',drop=null;const nominal=new T.Vector3();face.updateWorldMatrix(true,false);parent.worldToLocal(face.getWorldPosition(nominal));
- function apply(d){
- const k=[d.level,d.turn,d.bend,d.tilt].join();if(key===k)return;key=k;
+ function apply(d,adjust={yaw:0,pitch:0}){
+ const k=[d.level,d.turn,d.bend,d.tilt,d.attached,d.attached?adjust.yaw:0,d.attached?adjust.pitch:0].join();if(key===k)return;key=k;
  loose.rotation.y=-side*d.turn;elbow.rotation.set(0,-side*d.bend,side*d.tilt);head.quaternion.copy(neutralQ).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),side*d.bend*.83));
+ if(d.attached)head.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(adjust.pitch,adjust.yaw,0,'YXZ')));
  mount.material.color.setHex(d.attached?0x202428:0x815b42);crack.visible=d.level>=3;
  if(drop){drop.removeFromParent();drop=null}
  loose.visible=true;
@@ -152,7 +152,7 @@ function mirrors17(dt){
  if(!s.damage)return;
  if(!vehicle.rigs){vehicle.rigs=bus.live18={};for(const side of [-1,1])vehicle.rigs[side]=rig17(bus,configFor(s),side)}
  for(const m of cockpit.mirrors){
-  const rig=vehicle.rigs[m.side],d=s.damage[m.side];rig.apply(d);rig.step(dt,s);
+  const rig=vehicle.rigs[m.side],d=s.damage[m.side];rig.apply(d,mirrorAdjustment22(s.vehicleId,m.side));rig.step(dt,s);
   if(!rig.feed){
    const mat=new THREE.MeshBasicMaterial({map:m.target.texture,toneMapped:false,fog:false});
    const geo=new THREE.PlaneGeometry(rig.face.geometry.parameters.width,rig.face.geometry.parameters.height);
@@ -205,7 +205,7 @@ function bind17(){
 function menu17(){
  const historical=!!BUS_CONFIG[$('vehicle').value]?.historical; $('setup17').classList.toggle('hidden',!test17&&(!historical||menuMode21==='home'));$('run17').classList.toggle('hidden',!test17);$('emptyLabel21').classList.toggle('hidden',!test17);
  $('test17').classList.toggle('hidden',!test17);$('test17').textContent=test17?'Ukončiť testovací režim':'Testovací režim · historické vozy';
- for(const o of Array.from($('vehicle').options))if(BUS_CONFIG[o.value]?.historical)o.hidden=!availableVehicle(o.value);
+ for(const o of Array.from($('vehicle').options))o.hidden=false;
  const id=$('vehicle').value;
  $('paint17').options[0].textContent=id==='sm11'?'Červeno-krémová':'Bordová';
  $('paint17').options[1].textContent=id==='sm11'?'Olivovo-krémová':'Modrá';

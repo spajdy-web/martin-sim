@@ -2,12 +2,12 @@
 // Shared immutable geometries; paint and animated lights are instance-local.
 const crossGeometry=new Map();
 const crossMaterials=new Map();
-function makeCrossway(lod=0){
+function makeCrossway(lod=0,player=false){
  lod=Math.min(2,lod);
  const bus=new THREE.Group(),paint=material(0x1489bd,{metalness:.18,roughness:.36});
  bus.name='Irisbus Crossway LE 12M';
  const mat=(color,opt={})=>{const key=JSON.stringify([color,opt]);if(!crossMaterials.has(key))crossMaterials.set(key,material(color,opt));return crossMaterials.get(key);};
- const dark=mat(0x182528),rubber=mat(0x121617),silver=mat(0xa6afb2,{metalness:.5,roughness:.45}),floor=mat(0x5c6266),lining=mat(0xb9c0c2),seat=mat(0x365985),rail=mat(0xc52c33),glass=lod===2?mat(0x304c58):mat(0x698b9c,{transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide,roughness:.15});
+ const dark=mat(0x182528),rubber=mat(0x121617),silver=mat(0xa6afb2,{metalness:.5,roughness:.45}),floor=mat(0x5c6266),lining=mat(0xb9c0c2),seat=mat(0x365985),rail=mat(0xc52c33),glass=lod===2?mat(0x304c58):mat(0x698b9c,{transparent:true,opacity:player?.16:.32,depthWrite:false,side:THREE.DoubleSide,roughness:.15});
  const geom=(key,f)=>{if(!crossGeometry.has(key))crossGeometry.set(key,f());return crossGeometry.get(key);};
  function box(p,w,h,d,x,y,z,m,r=0){const key=[w,h,d,r,lod===2?2:0].join(':');const geo=geom(key,()=>{if(!r||lod===2)return new THREE.BoxGeometry(w,h,d);const b=Math.min(r*.32,d*.11);const g=new THREE.ExtrudeGeometry(roundShape(w,h,r),{depth:d-2*b,bevelEnabled:b>.001,bevelSize:b,bevelThickness:b,bevelSegments:1,curveSegments:3,steps:1});g.translate(0,0,-d/2+b);return g;});const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o;}
  function cyl(p,r,d,x,y,z,m,axis='z'){const n=lod===0?20:lod===1?10:8;const g=geom('c:'+r+':'+d+':'+n,()=>new THREE.CylinderGeometry(r,r,d,n));const o=new THREE.Mesh(g,m);if(axis==='z')o.rotation.x=Math.PI/2;if(axis==='x')o.rotation.z=Math.PI/2;o.position.set(x,y,z);p.add(o);return o;}

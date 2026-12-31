@@ -1,0 +1,122 @@
+// Lightweight DOM/Canvas smoke harness. No actual browser/WebGL or audio validation.
+const fs=require('fs'),assert=require('node:assert/strict'),{createCanvas}=require('@napi-rs/canvas');
+const root=require('node:path').resolve(__dirname,'..'),modular=process.argv.includes('--modular');
+const html=fs.readFileSync(modular?root+'/game/index.html':(process.argv[2]||root+'/dist/Martin_SIM_0.10.022.html'),'utf8');
+(async()=>{
+const elements=new Map(),eventHandlers={},storage=new Map();let calls=0;
+function element(type='div',id=''){
+ let el=type==='canvas'?createCanvas(1,1):{},v='',content='',opts=[];
+ Object.assign(el,{id,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return false;}},firstChild:{nodeValue:''},appendChild(){},replaceWith(x){elements.set(id,x)},setAttribute(){},addEventListener(){},querySelector(){return element()},getBoundingClientRect(){return {width:1024,height:768,left:0,top:0}}});
+ Object.defineProperties(el,{innerHTML:{get:()=>content,set:s=>{content=s;opts=[...s.matchAll(/<option(?:[^>]*?value="([^"]*)")?[^>]*>([^<]*)<\/option>/g)].map(m=>({value:m[1]??m[2],textContent:m[2],disabled:false}));if(opts.length)v=opts[0].value;for(const m of s.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g))if(!elements.has(m[2]))elements.set(m[2],element(m[1],m[2]));}},value:{get:()=>v,set:s=>{v=String(s)}},options:{get:()=>opts}});
+ return el;
+}
+for(const m of html.split('<script')[0].matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){const e=element(m[1],m[2]);elements.set(m[2],e);const val=m[0].match(/\bvalue="([^"]*)"/);if(val)e.value=val[1];}
+for(const m of html.matchAll(/<select[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){if(elements.has(m[1]))elements.get(m[1]).innerHTML=m[2];}
+const $=id=>{if(!elements.has(id))elements.set(id,element('div',id));return elements.get(id)};
+global.document={createElement:t=>element(t),getElementById:$,documentElement:{dataset:{}},body:element(),querySelectorAll:()=>[],addEventListener(){}};
+global.Image=class {};global.window=global;global.innerWidth=1024;global.innerHeight=768;global.devicePixelRatio=1;global.matchMedia=()=>({matches:false});global.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};global.addEventListener=(e,fn)=>(eventHandlers[e]??=[]).push(fn);global.requestAnimationFrame=()=>++calls;global.cancelAnimationFrame=()=>{};global.confirm=()=>true;
+window.martinStartupError=e=>{throw e};
+const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
+const chunks=modular?null:JSON.parse(scripts.at(-1)[1].match(/const OFFLINE21=([\s\S]*?);\n\(async/)[1]);
+let code=modular?fs.readFileSync(root+"/src/engine/game.js","utf8"):chunks.at(-1)[1];
+code=code.replace("window.martinSim={","window.__smoke={world,renderer,scene,camera,chooseMenu21,menuSections21,creditKm21,purchase21,canPurchase21,driverEyeLocal21,mirrorAdjustment22,mirrorKeys22,held:()=>held,loadCareer20,exportCareer20,mirrorSide20,mirrorRange20,reflectCamera20,driverEye20,signalArrowMaterial,playerLights,rescue,landing18,optics:()=>bus.optics18,switchView:()=>view=view==='external'?'cockpit':'external',sampleVehicleSurface,tick,seedDemand,configFor,storeVehicleCare,restoreVehicleCare,resetState,updateCamera,goMenu,availableVehicle,gear17,physical17,driveStep,mirrors17,busSections,prepareNextTrip,resetVehicleSystems,osmWorld,scene,car:()=>vehicle,career:()=>career,setMode,startGame,showPerformanceMenu,activatePerformance,lineRoute,performanceOrigin,finishNavigation,finish,pause,settings:()=>settings,state:()=>s,cockpit:()=>cockpit,clock:()=>startSeconds+s.elapsed};window.martinSim={");
+if(modular){
+ const vm=require('node:vm'),read=p=>fs.readFileSync(root+'/'+p,'utf8'),json=p=>JSON.parse(read(p));
+ const ProjectAPI=await import(root+'/shared/project.js'),THREE=await import(root+'/vendor/three.module.js'),sim=await import(root+'/src/engine/simulation.mjs');
+ const project=ProjectAPI.validateProject(json('data/project.json'));
+ Object.assign(globalThis,sim,{THREE,ProjectAPI,PROJECT_DATA:project,PROJECT_MODELS:new Map(),MARTIN_DATA:ProjectAPI.applyEdits(Object.fromEntries(ProjectAPI.MAP_KEYS.map(k=>[k,json('data/map/'+k+'.json')])),project),TERRAIN_DATA:json('data/terrain.json'),SOR_MODEL_DATA:Object.fromEntries(['sor','sor_mid'].map(k=>[k,new Uint8Array(fs.readFileSync(root+'/assets/vehicles/'+k+'.glb'))])),BUS_AUDIO_DATA:Object.fromEntries(['urbanway','ikarus','buzzer','request','horn'].map(k=>[k,{bytes:fs.readFileSync(root+'/assets/sounds/'+k+'.wav').buffer,url:'test:'+k}]))});
+ global.location={search:''};
+ const testRoot=new THREE.Group();testRoot.add(new THREE.Mesh(new THREE.BoxGeometry(2,2,11),new THREE.MeshBasicMaterial({color:0xaaaaaa})));
+ const box=new THREE.Box3().setFromObject(testRoot);
+ PROJECT_MODELS.set('qa-asset',{root:testRoot,box,size:box.getSize(new THREE.Vector3())});
+ PROJECT_DATA.assets.push({id:'qa-asset',name:'QA',kind:'vehicle',revision:'1'});
+ PROJECT_DATA.placements.push({id:'qa-placement',asset:'qa-asset',x:10,z:20,rotation:90,scale:2});
+ for(const path of json('data/scripts.json'))vm.runInThisContext(path==='src/engine/game.js'?code:read(path),{filename:path});
+}else{global.location={search:''};const vm=require('node:vm');for(const [name,source] of chunks)vm.runInThisContext(name==='src/engine/game.js'?code:source,{filename:name});}assert(window.martinReady);
+const g=window.__smoke;
+
+
+
+const send=(event,code,ctrlKey=false,repeat=false)=>eventHandlers[event].forEach(fn=>fn({code,ctrlKey,repeat,preventDefault(){},stopPropagation(){}}));
+const original=JSON.stringify(g.career());g.settings().sound=false;
+function visible(o,skip){while(o){if(!o.visible||o===skip)return false;o=o.parent}return true}
+function point(gp,b){return b.worldToLocal(gp.clone()).toArray().map(n=>n.toFixed(3))}
+for(const id of ['urbanway','sor','crossway','sm11','ik08','ik10']){
+ g.setMode('free',true);$('vehicle').value=id;$('vehicle').onchange();g.startGame();g.updateCamera(2);g.tick(performance.now()+20);
+ const s=g.state(),v=g.car(),b=v.bus;b.updateWorldMatrix(true,true);assert.equal(s.vehicleId,id);assert.equal(Object.keys(v.rigs).length,2);
+ s.battery=true;s.engine=true;g.cockpit().updateGauges(s);
+ const c=g.cockpit(),profile=cockpitProfile22(id),eye=g.driverEye20(s,b),historic=!!v.historic;
+ if(!historic){assert(c.worldMount && visible(c.worldMount));assert(c.worldMount.getObjectByName('Steering wheel'));assert(c.worldMount.getObjectByName('Trip computer'));assert(c.sorDeck.parent===c.worldMount);}
+ const dash=historic?v.cache[0].root.getObjectByName(id==='sm11'?'Instrument_panel':'Instrument_board'):c.sorDeck;
+ // Actual geometry of the dashboard, PC, and mirrors projected into the fixed driver's view.
+ for(const aspect of [4/3,16/9,21/9,9/16]){
+  g.camera.aspect=aspect;g.updateCamera(2);b.updateWorldMatrix(true,true);g.camera.updateMatrixWorld(true);
+  const cpos=g.driverEye20(s,b);assert(g.camera.position.distanceTo(cpos)<.00001);
+  if(!historic){
+   for(const screen of [c.sorDeck.getObjectByName('SOR screen surface'),c.controls.find(o=>o.userData.action==='pc-open')]){
+    assert(screen&&visible(screen));const g=screen.geometry.parameters;
+    for(const xx of [-g.width/2,g.width/2])for(const yy of [-g.height/2,g.height/2]){
+     const q=screen.localToWorld(new THREE.Vector3(xx,yy,0)).project(window.__smoke.camera);
+     assert(Math.abs(q.x)<1.02&&Math.abs(q.y)<1.02&&q.z<1,id+' screen corner '+q.toArray());
+    }
+    const p=screen.getWorldPosition(new THREE.Vector3()),d=p.clone().sub(cpos);
+    const occluded=new THREE.Raycaster(cpos,d.clone().normalize(),.03,d.length()-.009).intersectObject(b,true).filter(h=>visible(h.object,screen)&&!h.object.material.transparent);
+    assert.equal(occluded.length,0,id+' screen blocked');
+   }
+  }
+  const proj=dash.getWorldPosition(new THREE.Vector3()).project(g.camera);
+  console.log('DASH',id,aspect,proj.toArray().map(x=>x.toFixed(3)), 'fov',g.camera.fov.toFixed(1));
+  assert(Math.abs(proj.x)<.92&&Math.abs(proj.y)<.97&&proj.z<1,id+' dash center not visible');
+  if(historic){let count=0;v.cache[0].root.traverse(o=>{if(o.isMesh&&o.material?.name?.startsWith('Dial_')){const q=o.getWorldPosition(new THREE.Vector3()).project(g.camera);assert(Math.abs(q.x)<.99&&Math.abs(q.y)<.99,id+' dial outside view');count++;}});assert(count>=4);}
+  if(!historic){const pc=c.worldMount.getObjectByName('Trip computer').getWorldPosition(new THREE.Vector3()).project(g.camera);console.log('PC',id,aspect,pc.toArray().map(x=>x.toFixed(3)));assert(Math.abs(pc.x)<.98&&Math.abs(pc.y)<.97,id+' PC center not visible');}
+  for(const side of [-1,1]){
+   const rig=v.rigs[side],key=side===-1?'Digit3':'Digit4';
+   send('keydown',key);g.updateCamera(2);g.camera.updateMatrixWorld(true);const p=rig.face.getWorldPosition(new THREE.Vector3()).project(g.camera);
+   assert(Math.abs(p.x)<.01&&Math.abs(p.y)<.01,id+' focus '+p.toArray());assert(g.camera.position.distanceTo(g.driverEye20(s,b))<.00001);
+   send('keyup',key);g.updateCamera(2);
+  }
+ }
+ for(const side of [-1,1]){
+  const rig=v.rigs[side],key=side===-1?'Digit3':'Digit4';
+  const center=rig.face.getWorldPosition(new THREE.Vector3()),n=new THREE.Vector3(0,0,1).applyQuaternion(rig.face.getWorldQuaternion(new THREE.Quaternion()));
+  const incidence=eye.clone().sub(center).normalize().dot(n);assert(incidence>.45,id+' edge on '+incidence);
+  const delta=center.clone().sub(eye);
+  const rc=new THREE.Raycaster(eye,delta.clone().normalize(),.03,delta.length()-.05);
+  const hits=rc.intersectObject(b,true).filter(h=>visible(h.object,rig.base)&&!h.object.material.transparent&&h.object.material.opacity!==0);
+  console.log('SIGHT',id,side,incidence.toFixed(2),hits.map(h=>[h.object.name||h.object.parent.name,point(h.point,b)]).slice(0,5));assert.equal(hits.length,0,id+' mirror center obstructed');
+  // Prove mounting plate contacts actual model at its point of attachment.
+  const am=rig.base.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(-side,0,0).applyQuaternion(b.quaternion),start=am.clone().addScaledVector(dir,-.33);
+  const aa=new THREE.Raycaster(start,dir,0,.53).intersectObject(b,true).find(h=>visible(h.object,rig.base));
+  console.log('ANCHOR',id,side,aa?point(aa.point,b):'NONE',aa?aa.point.distanceTo(am).toFixed(3):'');assert(aa&&aa.point.distanceTo(am)<.0525,'mount plate disconnected '+id+' '+side);
+  // Sample reflected rays in the actual bus geometry, including the rear article.
+  const m=c.mirrors.find(q=>q.side===side);assert(g.reflectCamera20(m.camera,rig,eye,g.mirrorRange20('normal')));m.camera.updateMatrixWorld(true);
+  const local=n.clone().applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert());console.log('NORMAL',id,side,local.toArray().map(x=>x.toFixed(2)));
+  let grid=[];
+  for(const yy of [-.65,-.3,0,.3,.65]){
+   let row='';for(let i=0;i<20;i++){const xx=-.95+i*.10;const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(xx,yy),m.camera);ray.near=m.camera.near+.003;ray.far=30;
+    const h=ray.intersectObject(b,true).find(h=>visible(h.object,rig.base)&&!Object.values(v.rigs).some(r=>!visible(h.object,r.base))&&b.worldToLocal(h.point.clone()).z>-1);
+    row+=h?'#':'.';
+   }grid.push(row)
+  }console.log('REFLECT',id,side,grid.join(' '));const frac=grid.join('').replace(/\./g,'').length/100;assert(frac>=.06&&frac<=.24,id+' flank coverage '+frac);assert(grid.some(row=>side===-1?row.startsWith('#'):row.endsWith('#')),id+' wrong flank side');
+  send('keydown',key);const q=rig.face.getWorldQuaternion(new THREE.Quaternion());send('keydown','ControlLeft',true);send('keydown','ArrowLeft',true);g.updateCamera(.2);assert(!g.held().has('ArrowLeft'));assert(g.mirrorAdjustment22(id,side).yaw>0);assert(q.angleTo(rig.face.getWorldQuaternion(new THREE.Quaternion()))>.002);
+  strike17(s.damage[side],5,0,2);g.updateCamera(.2);const damage=JSON.stringify(s.damage[side]);g.switchView();g.updateCamera(.2);g.switchView();g.updateCamera(.2);assert.equal(JSON.stringify(s.damage[side]),damage);if(historic){lod17=1;g.updateCamera(.2);assert.equal(v.rigs[side],rig);assert.equal(JSON.stringify(s.damage[side]),damage);lod17=0;g.updateCamera(.2);}send('keydown','Home',true);g.updateCamera(.2);assert.equal(g.mirrorAdjustment22(id,side).yaw,0);assert.equal(JSON.stringify(s.damage[side]),damage);
+  strike17(s.damage[side],30,0,2);g.updateCamera(.1);assert.equal(s.damage[side].level,4);assert(!rig.loose.visible);const countMock={n:0,getRenderTarget(){},setRenderTarget(){},clear(){},render(){this.n++}};c.renderMirrors(countMock,g.scene,b,s,0,'normal');assert.equal(countMock.n,1);send('keydown','ArrowRight',true);assert.equal(g.mirrorAdjustment22(id,side).yaw,0);send('keyup','ControlLeft');send('keyup',key);s.damage[side]=newDamage17()[side];g.updateCamera(.1);
+ }
+ const mock={n:0,getRenderTarget(){},setRenderTarget(){},clear(){},render(){this.n++}};
+ c.renderMirrors(mock,g.scene,b,s,0,'normal');assert.equal(mock.n,2);
+ if(id.startsWith('ik'))for(const angle of [-.32,.32]){
+  s.articulation=angle;g.updateCamera(.1);b.updateWorldMatrix(true,true);
+  let rearHits=0;
+  for(const r of Object.values(v.rigs)){const m=c.mirrors.find(q=>v.rigs[q.side]===r);assert(g.reflectCamera20(m.camera,r,g.driverEye20(s,b),g.mirrorRange20('normal')));m.camera.updateMatrixWorld(true);
+   for(const yy of [-.55,0,.55])for(let i=0;i<16;i++){const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(-.94+i*.125,yy),m.camera);ray.near=m.camera.near+.003;ray.far=30;const h=ray.intersectObject(b,true).find(h=>visible(h.object,r.base)&&b.worldToLocal(h.point.clone()).z>1.8);if(h){let o=h.object;while(o){if(o.name==='Rear_article'){rearHits++;break;}o=o.parent;}}}
+  }
+  console.log('ARTICULATION',id,angle,'rear ray hits',rearHits);assert(rearHits>0,id+' rear article missing');
+ }
+ g.goMenu();assert.equal(JSON.stringify(g.career()),original);console.log('PASS vehicle',id);
+}
+for(const mode of ['training','line','free']){g.chooseMenu21(mode);assert(g.availableVehicle('sm11'));assert(!g.availableVehicle('urbanway'));assert(!$('vehicle').options.find(o=>o.value==='urbanway').hidden);assert($('vehicle').options.find(o=>o.value==='urbanway').disabled)}
+const c=g.career();for(const missing of ['balance','km','carried']){const trial=structuredClone(c);Object.assign(trial,{balance:10000,km:200,carried:1000});trial[missing]=0;assert(!canPurchase21(trial,'ik08'),missing+' gating');}c.balance=10000;c.km=200;c.carried=1000;assert(g.purchase21(c,'ik08'));assert(g.availableVehicle('ik08'));assert(!g.purchase21(c,'ik08'));
+g.chooseMenu21('line');$('vehicle').value='crossway';g.startGame();assert.notEqual(g.state().vehicleId,'crossway');$('vehicle').value='sm11';g.startGame();assert.equal(g.state().vehicleId,'sm11');const old=g.state();old.fuel=44;old.battery=true;old.engine=true;g.showPerformanceMenu();$('pcJourney').value='Presun';$('pcFree').onclick();assert.equal(g.state(),old);assert.equal(old.fuel,44);assert(old.engine);g.goMenu();console.log('PASS ownership, onboard same-vehicle transition');
+g.chooseMenu21('free');$('vehicle').value='ik08';$('vehicle').onchange();g.startGame();g.updateCamera(1);send('keydown','Digit3');send('keydown','ArrowLeft',true);assert(g.mirrorAdjustment22('ik08',-1).yaw>0);send('keyup','Digit3');g.goMenu();const saved=structuredClone(g.career());await g.loadCareer20(new Blob([JSON.stringify(ProjectAPI.exportSave(saved))]));assert(g.career().owned.ik08);assert.equal(g.career().mirrorAdjustments.ik08[-1].yaw,saved.mirrorAdjustments.ik08[-1].yaw);console.log('PASS persistent adjustment and portable career');
+for(const [id,era] of [['sm11',0],['ik08',1],['ik10',1],['crossway',2],['urbanway',3],['sor',3]])for(let u of [.1,.9])assert.equal(fleetEra21(weightedBusType(u,id)),era);assert.equal(g.mirrorRange20('reduced'),g.mirrorRange20('normal')/2);
+})().catch(e=>{console.error(e);process.exitCode=1});

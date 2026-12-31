@@ -1,5 +1,5 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.10.021';
+export const VERSION='0.10.022';
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
 export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:{roads:{},buildings:{},stops:{}},assets:[],placements:[]});
 const DB='martin-sim-studio-v1';

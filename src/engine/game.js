@@ -18,7 +18,7 @@ function allQualified(){return catalog.every(v=>completeLine(v.id));}
 function campaignEnabled21(id){return typeof PROJECT_DATA==='undefined'||PROJECT_DATA.fleet[id]?.campaign===true;}
 function availableVehicle(id){
  if(!CAREER_FLEET21.some(v=>v.id===id))return false;
- if(test17||menuMode21==='line'||menuMode21==='free')return true;
+ if(test17)return true;
  return campaignEnabled21(id)&&career.owned[id]===true;
 }
 function campaignMenu21(){return !test17&&menuMode21==='career';}
@@ -35,7 +35,7 @@ function menuSections21(){
 }
 function chooseMenu21(m){
  menuMode21=m==='training'?'career':m;
- if(campaignMenu21()&&!CAREER_FLEET21.some(v=>campaignEnabled21(v.id)&&career.owned[v.id])&&!career.trialPassed&&!career.km){const starter=CAREER_FLEET21.find(v=>campaignEnabled21(v.id));if(starter){career.owned[starter.id]=true;persistCareer();}}
+ if(!test17&&menuMode21!=='home'&&!CAREER_FLEET21.some(v=>campaignEnabled21(v.id)&&career.owned[v.id])&&!career.trialPassed&&!career.km){const starter=CAREER_FLEET21.find(v=>campaignEnabled21(v.id));if(starter){career.owned[starter.id]=true;persistCareer();}}
 
  setMode(menuMode21==='career'?$('careerRun').value||'training':m);
 }
@@ -44,7 +44,7 @@ setupLineOptions();
 function updateMenuCareer(){
  const v=catalogById.get(routeOption())||catalog[0],q=qualification(v.id),single=v.ids.length===1,trainingAllowed=career.trialPassed&&(v.id==='10'||completeLine('10'));
  const old=$('direction').value||'forward';$('direction').innerHTML=v.ids.map((id,i)=>{const a=lineRoute(v.id,i?'reverse':'forward'),mark=i?q.reverse:q.forward;return '<option value="'+(i?'reverse':'forward')+'">'+escHtml(a.stops[0].name+' → '+a.stops.at(-1).name)+(single?' · okruh / spoj':'')+(mark?' ✓':'')+(a.inferred?' · odhad':'')+'</option>';}).join('');$('direction').value=single?'forward':old;
- const options=$('vehicle').options;for(const opt of Array.from(options)){opt.disabled=!availableVehicle(opt.value);}
+ const options=$('vehicle').options;for(const opt of Array.from(options)){opt.disabled=!availableVehicle(opt.value);opt.hidden=false;opt.textContent=(BUS_CONFIG[opt.value]?.label||opt.value)+(opt.disabled?(campaignEnabled21(opt.value)?" · Zamknuté":" · Vypnuté"):"");}
  if(menuMode21!=='home'&&!availableVehicle($('vehicle').value))$('vehicle').value=Array.from(options).find(o=>!o.disabled)?.value||'';
  const id=$('vehicle').value,cfg=BUS_CONFIG[id]||BUS_CONFIG.urbanway,care=normalizeVehicleCare(id,career.fleet?.[id]);$('fleetStatus').textContent=cfg.fuelType+': '+Math.round(care.fuel/cfg.tank*100)+' % · stav '+Math.round(care.condition)+' %';
  $('wallet').textContent=euro(career.balance);
@@ -145,7 +145,7 @@ $('recover18').onclick=()=>{if(playing&&!paused&&!s.done)rescue()};$('touchServi
 function goMenu(){persistCare();if(saved17){career=saved17;saved17=null}debug17=showBoards17=false;zones17();$('lab17').classList.add('hidden');if(vehicle.rigs)for(let r of Object.values(vehicle.rigs))r.apply(newDamage17()[1]);playing=false;paused=false;held.clear();touchHeld.clear();qUsed=aUsed=false;$('dialog').classList.add('hidden');$('hud').classList.add('hidden');$('menu').classList.remove('hidden');s=resetState($('vehicle').value);setStartPose();if(test17){setMode('free',true);}else if(!sessionCareer){setMode(menuMode21==='line'?'line':'free');}else if(['training','trial','depot','deadhead'].includes(mode))setMode('training');else updateSaved();}
 function modal(html){$('modal').classList.remove('pc-device21');$('modal').innerHTML=html;$('dialog').classList.remove('hidden');held.clear();touchHeld.clear();qUsed=aUsed=false;if(playing)paused=true;}
 function closeModal(){if(playing&&s.done)return;$('dialog').classList.add('hidden');paused=false;held.clear();touchHeld.clear();qUsed=aUsed=false;}
-const controls=[['Ctrl + D / Backspace','Vrátiť na cestu'],['Q, Q','Batérie, potom motor'],['A, A','Motor, potom batérie vypnúť'],['↑ + Q / A','Plynový pedál: pridať / ubrať'],['↓ + Q / A','Brzdový pedál: pridať / ubrať'],['Pustiť šípku','Pedále sa vrátia na nulu'],['← / →','Jemné riadenie, volant zostáva natočený'],['S','Vycentrovať volant'],['W / E / R','Spiatočka / neutrál / vpred'],['Medzerník','Staničná brzda H (SOR: aktivuje funkciu, potom úplne stlač brzdu pri státí)'],['Ctrl + R','Ručná (parkovacia) brzda · červené R'],['T / Shift + T','Retardér o stupeň nahor / nadol (0–4)'],['Vľavo od X / X','Ľavá / pravá smerovka (fyzická poloha Y/Z)'],['Obe naraz','Výstražné svetlá'],['V','Povolenie dopytového otvárania (Crossway nemá dopyt)'],['Ctrl + V','SOR: automatické zatváranie dverí / fotobunka'],['N / M','Predné / ostatné dvere'],[', (čiarka)','Centrálne otvoriť / zatvoriť všetky dvere (okrem SOR a Crossway)'],['F1','Zapnúť / vypnúť kontextové klávesové tipy'],['F4','Diagnostika výkonu (FPS, geometrie, volania)'],['F3','Mapový režim: okraje, pruhy, dopravné uzly'],['Enter','Servis na Podháji (pri stojacom vozidle)'],['H','Klakson (podrž)'],['B','Dodatočný bzučiak; pred zatvorením je automatický'],['Ctrl + 1 až 4','Jednotlivé dvere pri státí (okrem SOR a Crossway)'],['1 / 2','Podrž: pohľad doľava / doprava'],['3 / 4','Podrž: detail ľavého / pravého zrkadla'],['L / Shift + L','Obrysové / stretávacie svetlá: stupeň hore / dole'],['Ctrl + L','Diaľkové svetlá pri stretávacích'],['I','Svetlá interiéru'],['C','Zmeniť kameru'],['Ťahanie / koliesko','Otáčanie a zoom vo vonkajšej kamere'],['P','Palubný počítač'],['G','Zobraziť trasu'],['Shift + D','Reset systémov vozidla pri státí, bez resetu linky'],['Backspace','Vrátiť autobus na cestu (penalizácia)'],['Esc','Pauza']];
+const controls=[['Ctrl + D / Backspace','Vrátiť na cestu'],['Q, Q','Batérie, potom motor'],['A, A','Motor, potom batérie vypnúť'],['↑ + Q / A','Plynový pedál: pridať / ubrať'],['↓ + Q / A','Brzdový pedál: pridať / ubrať'],['Pustiť šípku','Pedále sa vrátia na nulu'],['← / →','Jemné riadenie, volant zostáva natočený'],['S','Vycentrovať volant'],['W / E / R','Spiatočka / neutrál / vpred'],['Medzerník','Staničná brzda H (SOR: aktivuje funkciu, potom úplne stlač brzdu pri státí)'],['Ctrl + R','Ručná (parkovacia) brzda · červené R'],['T / Shift + T','Retardér o stupeň nahor / nadol (0–4)'],['Vľavo od X / X','Ľavá / pravá smerovka (fyzická poloha Y/Z)'],['Obe naraz','Výstražné svetlá'],['V','Povolenie dopytového otvárania (Crossway nemá dopyt)'],['Ctrl + V','SOR: automatické zatváranie dverí / fotobunka'],['N / M','Predné / ostatné dvere'],[', (čiarka)','Centrálne otvoriť / zatvoriť všetky dvere (okrem SOR a Crossway)'],['F1','Zapnúť / vypnúť kontextové klávesové tipy'],['F4','Diagnostika výkonu (FPS, geometrie, volania)'],['F3','Mapový režim: okraje, pruhy, dopravné uzly'],['Enter','Servis na Podháji (pri stojacom vozidle)'],['H','Klakson (podrž)'],['B','Dodatočný bzučiak; pred zatvorením je automatický'],['Ctrl + 1 až 4','Jednotlivé dvere pri státí (okrem SOR a Crossway)'],['1 / 2','Podrž: pohľad doľava / doprava'],['3 / 4','Podrž: detail ľavého / pravého zrkadla'],['3 / 4 + Ctrl + šípky','Jemné nastavenie zameraného zrkadla'],['3 / 4 + Ctrl + Home','Výrobné nastavenie zameraného zrkadla (bez opravy poškodenia)'],['L / Shift + L','Obrysové / stretávacie svetlá: stupeň hore / dole'],['Ctrl + L','Diaľkové svetlá pri stretávacích'],['I','Svetlá interiéru'],['C','Zmeniť kameru'],['Ťahanie / koliesko','Otáčanie a zoom vo vonkajšej kamere'],['P','Palubný počítač'],['G','Zobraziť trasu'],['Shift + D','Reset systémov vozidla pri státí, bez resetu linky'],['Backspace','Vrátiť autobus na cestu (penalizácia)'],['Esc','Pauza']];
 function showHelp(){modal('<h2>Ovládanie</h2><p>Drž ↑ pre plyn alebo ↓ pre brzdu. Q zvyšuje a A znižuje stlačenie vybraného pedála. Kým držíš šípku, poloha zostáva; po pustení šípky sa pedál vráti na nulu. Samotné Q a A ovládajú napájanie a motor. Po štarte počkaj na oba vzduchové okruhy nad 7,5 bar, uvoľni parkovaciu brzdu Ctrl + R. Pred vypnutím motora ju zatiahni. Automatická H brzda sa uvoľní plynom až po zatvorení dverí a vypnutí dopytu V; ručne aktivovanú H vypneš medzerníkom. V SOR-e medzerník pripraví H, plný brzdový pedál pri státí ju aktivuje, plyn ju uvoľní. Fotobunka SOR je po štarte vypnutá.</p><table>'+controls.map(([k,d])=>'<tr><td><kbd>'+escHtml(k)+'</kbd></td><td>'+escHtml(d)+'</td></tr>').join('')+'</table><button id="helpClose">'+(playing?'Pokračovať':'Späť')+'</button>');$('helpClose').onclick=closeModal;}
 $('helpBtn').onclick=$('helpGameBtn').onclick=showHelp;
 function showSettings(){modal('<h2>Nastavenia</h2><div class="settings-row"><label for="routeSetting">Vodiaca čiara trasy (iba linka)</label><input id="routeSetting" type="checkbox" '+(settings.route?'checked':'')+'></div><div class="settings-row"><label for="qualitySetting">Kvalita</label><select id="qualitySetting"><option value="auto">Vyvážená</option><option value="low">Výkon</option><option value="high">Detailná</option></select></div><div class="settings-row"><label for="effectsSetting">Bloom, svetelné kužele a farby</label><input id="effectsSetting" type="checkbox" '+(settings.effects!==false?'checked':'')+'></div><div class="settings-row"><label for="distanceSetting">Vzdialenosť vykresľovania</label><select id="distanceSetting"><option value="0">Podľa kvality</option><option value="350">350 m</option><option value="500">500 m</option><option value="650">650 m</option></select></div><div class="settings-row"><label for="mirrorSetting">Živé spätné zrkadlá</label><select id="mirrorSetting"><option value="normal">Normálne</option><option value="reduced">Znížené</option><option value="off">Vypnuté</option></select></div><div class="settings-row"><label for="trafficSetting">Okolitá premávka</label><input id="trafficSetting" type="checkbox" '+(settings.traffic?'checked':'')+'></div><div class="settings-row"><label for="soundSetting">Zvuk motora a znamení</label><input id="soundSetting" type="checkbox" '+(settings.sound?'checked':'')+'></div><button id="soundTest" class="secondary small" style="width:100%;margin-top:5px">Otestovať zvuk</button><button id="soundDirect" class="secondary small" style="width:100%;margin-top:5px">Priamy test prehrávača</button><div id="soundFeedback" class="note" style="margin:6px 0"></div><div class="settings-row"><label for="hintSetting">Kontextová nápoveda (F1)</label><input id="hintSetting" type="checkbox" '+(settings.hints?'checked':'')+'></div><p>Mapa vychádza z OSM. Výšky: Copernicus GLO-30, šírky a pruhy z OSM alebo typový odhad. Prejazdy a mosty sú zjednodušené.</p><button id="setSave">Uložiť a späť</button>');const audioStatus=()=>{const a=busAudio.status();return a.backend+' · '+a.state+' · '+a.ready+'/4 nahrávky'+(a.error?' · '+a.error:'');};$('soundFeedback').textContent=audioStatus();$('soundTest').onclick=async()=>{$('soundFeedback').textContent='Overujem prehrávanie…';const ok=await busAudio.test();if($('soundFeedback'))$('soundFeedback').textContent=(ok?'Testovací gong odoslaný. ':'Zvuk sa nepodarilo spustiť. ')+audioStatus();};$('soundDirect').onclick=async()=>{const ok=await busAudio.testDirect();if($('soundFeedback'))$('soundFeedback').textContent=(ok?'Priame prehrávanie spustené. ':'Priamy test zlyhal. ')+audioStatus();};$('qualitySetting').value=settings.quality;$('mirrorSetting').value=settings.mirrors;$('distanceSetting').value=String(settings.renderDistance||0);$('setSave').onclick=()=>{settings.route=$('routeSetting').checked;settings.quality=$('qualitySetting').value;settings.effects=$('effectsSetting').checked;settings.renderDistance=Number($('distanceSetting').value);settings.mirrors=$('mirrorSetting').value;settings.traffic=$('trafficSetting').checked;settings.sound=$('soundSetting').checked;settings.hints=$('hintSetting').checked;if(settings.sound)busAudio.init();saveSettings();closeModal();};}
@@ -240,7 +240,7 @@ function key19(e){
  if(e.code==='Numpad3'||e.code==='Numpad4')return 'Digit'+e.code.at(-1);
  return e.code||(/^[34]$/.test(e.key)?'Digit'+e.key:'');
 }
-window.addEventListener('keydown',e=>{const code=key19(e);if(code==='KeyD'&&e.ctrlKey&&!e.shiftKey&&playing&&!paused){e.preventDefault();if(!e.repeat&&!s.done)rescue();return}if(code==='Enter'&&playing&&!paused){e.preventDefault();if(!e.repeat)showDepotService();return;}if(code==='F3'&&playing){e.preventDefault();if(!e.repeat){mapDebug=!mapDebug;debugAt=0;updateMapDebug(performance.now());}return;}if(code==='F1'&&playing){e.preventDefault();if(!e.repeat){settings.hints=!settings.hints;saveSettings();updateHUD();}return;}if(code==='KeyD'&&e.shiftKey&&playing&&!paused){e.preventDefault();if(!e.repeat)resetVehicle();return;}if(code==='KeyV'&&e.ctrlKey&&playing&&!paused){e.preventDefault();e.stopPropagation();if(!e.repeat)photocellToggle();return;}if(code==='KeyR'&&e.ctrlKey&&playing&&!paused){e.preventDefault();e.stopPropagation();if(!e.repeat)togglePark();return;}if(code==='Escape'&&playing){e.preventDefault();if(!e.repeat&&!s.done){if(paused)closeModal();else pause();}return;}if(!playing||paused)return;
+window.addEventListener('keydown',e=>{const code=key19(e);if(mirrorKeys22(e,code))return;if(code==='KeyD'&&e.ctrlKey&&!e.shiftKey&&playing&&!paused){e.preventDefault();if(!e.repeat&&!s.done)rescue();return}if(code==='Enter'&&playing&&!paused){e.preventDefault();if(!e.repeat)showDepotService();return;}if(code==='F3'&&playing){e.preventDefault();if(!e.repeat){mapDebug=!mapDebug;debugAt=0;updateMapDebug(performance.now());}return;}if(code==='F1'&&playing){e.preventDefault();if(!e.repeat){settings.hints=!settings.hints;saveSettings();updateHUD();}return;}if(code==='KeyD'&&e.shiftKey&&playing&&!paused){e.preventDefault();if(!e.repeat)resetVehicle();return;}if(code==='KeyV'&&e.ctrlKey&&playing&&!paused){e.preventDefault();e.stopPropagation();if(!e.repeat)photocellToggle();return;}if(code==='KeyR'&&e.ctrlKey&&playing&&!paused){e.preventDefault();e.stopPropagation();if(!e.repeat)togglePark();return;}if(code==='Escape'&&playing){e.preventDefault();if(!e.repeat&&!s.done){if(paused)closeModal();else pause();}return;}if(!playing||paused)return;
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Backspace','KeyQ','KeyA','KeyW','KeyE','KeyR','KeyT','KeyZ','KeyX','Digit1','Digit2','Digit3','Digit4','KeyL','KeyI','Comma','KeyC','KeyP','KeyG','KeyS','KeyV','KeyN','KeyM','KeyB','KeyH'].includes(code))e.preventDefault();
  if(/^Digit[1-4]$/.test(code)&&e.ctrlKey){if(!e.repeat&&doorControlAllowed(s,code)&&+code.slice(-1)<=s.doors.length)toggleDoor(+code.slice(-1)-1);return;}
  if((code==='Digit3'||code==='Digit4')&&!e.repeat){
@@ -332,7 +332,7 @@ function showContextHint(){const st=STOPS[s.next],near=roaming()?osmWorld.statio
 function updateHUD(){
  $('touchAllDoors').classList.toggle('hidden',!doorControlAllowed(s,'Comma'));$('touchDemand').classList.toggle('hidden',s.vehicleId==='crossway'||!!vehicle.historic);for(let n of ['touchRetard','touchRetardDown','retarder'])$(n).classList.toggle('hidden',!!vehicle.historic);$('touchLights').textContent=['Svetlá OFF','Obrysové','Stretávacie','Diaľkové'][s.lightMode||0];$('touchInterior').classList.toggle('engaged',s.interiorLights);$('touchPhotocell').hidden=s.vehicleId!=='sor';$('touchPhotocell').classList.toggle('hidden',s.vehicleId!=='sor');$('touchPhotocell').textContent=s.photocellEnabled?'Foto ON':'Foto OFF';
  showContextHint();$('depotAction').classList.toggle('hidden',!playing||s.done||!depotNear());$('touchService').classList.toggle('hidden',!depotNear());
- $('hud').classList.toggle('cockpit',view==='cockpit');
+ $('hud').classList.toggle('cockpit',view==='cockpit');$('hud').classList.toggle('historic22',!!vehicle.historic);
  const st=STOPS[s.next],kmh=Math.abs(s.speed)*3.6,clock=fmtClock(startSeconds+s.elapsed),ret=retarderPercent(s)+'%';
  const street=osmWorld.nearest(s.x,s.z,65);let dest=STOPS.at(-1).name;
  const clockStop=departureWatch?.st||st,planned=LEAD+(clockStop?.time??STOPS.at(-1).time),countdown=planned-s.elapsed;let diff=s.elapsed-planned;
@@ -364,14 +364,23 @@ window.addEventListener('pointermove',e=>{if(!orbitPointers.has(e.pointerId)||vi
 });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>{orbitPointers.delete(e.pointerId);orbitPinch=0;});
 window.addEventListener('wheel',e=>{if(playing&&!paused&&view==='external'&&e.target===world){orbitDistance=clamp(orbitDistance+e.deltaY*.014,8,42);e.preventDefault();}},{passive:false});
+function mirrorAdjustment22(id,side){return career.mirrorAdjustments?.[id]?.[side]||{yaw:0,pitch:0};}
+function mirrorKeys22(e,code){
+ if(!playing||paused||view!=='cockpit'||!mirrorSide20())return false;
+ if(code==='ControlLeft'||code==='ControlRight'){for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);return false;}
+ if(!e.ctrlKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(code))return false;
+ e.preventDefault();e.stopPropagation();for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);
+ const side=mirrorSide20(),d=s.damage?.[side];if(!d?.attached)return true;
+ const previous=mirrorAdjustment22(s.vehicleId,side),step=.0045;
+ const next=code==='Home'?{yaw:0,pitch:0}:normalizeMirror22({yaw:previous.yaw+(code==='ArrowLeft'?step:code==='ArrowRight'?-step:0),pitch:previous.pitch+(code==='ArrowUp'?step:code==='ArrowDown'?-step:0)});
+ career.mirrorAdjustments??={};(career.mirrorAdjustments[s.vehicleId]??={})[side]=next;persistCareer();return true;
+}
 function mirrorSide20(){return held.has('Digit3')?-1:held.has('Digit4')?1:0}
 function mirrorRange20(mode){
  const range=Number(settings.renderDistance)||(settings.quality==='low'?380:settings.quality==='high'?OSM_VIEW:560);
  return range*(mode==='reduced'?.25:.5);
 }
-function driverEyeLocal21(state){
- return new THREE.Vector3(...(state.vehicleId==='urbanway'?[-.65,1.94,-7.60]:state.vehicleId==='sm11'?[-.69,2.18,-6.43]:state.vehicleId==='ik08'||state.vehicleId==='ik10'?[-.69,2.18,-6.24]:[-.76,2.1,-configFor(state).front+1.23]));
-}
+function driverEyeLocal21(state){return new THREE.Vector3(...cockpitProfile22(state.vehicleId).eye);}
 function driverEye20(state,b){return b.localToWorld(driverEyeLocal21(state));}
 function reflectCamera20(cam,rig,eye,range){
  const T=THREE,face=rig.face,center=face.getWorldPosition(new T.Vector3()),q=face.getWorldQuaternion(new T.Quaternion());
@@ -389,18 +398,15 @@ function reflectCamera20(cam,rig,eye,range){
 }
 let headBlend20=0,headSide20=0;
 function renderDrivingWorld20(){
- if(vehicle.historic||vehicle.urbanR4){renderWorld();return}
- // Hide the modern exterior shell for the synthetic dashboard view. Its mirror assemblies remain in the world.
- const rigs=Object.values(vehicle.rigs||{}).map(r=>r.base),saved=bus.children.map(c=>[c,c.visible]);
- bus.visible=true;for(const [c] of saved)if(!rigs.includes(c))c.visible=false;
- try{renderWorld()}finally{for(const [c,v] of saved)c.visible=v;bus.visible=true}
+ // All player cockpits are now part of the 3D bus. No depth-clearing overlay.
+ renderWorld();
 }
 function updateCamera(dt){
  s.damage??=newDamage17();
  const base=s.y??osmWorld.heightAt(s.x,s.z);s.y=base;
  vehicle.update(s,dt,roaming()?(mode==='deadhead'?'SLUŽOBNÝ PREJAZD':mode==='depot'?'VOZOVŇA':mode==='trial'?'SKÚŠOBNÁ JAZDA':journey21.toUpperCase()):lineLabel()+'  '+STOPS.at(-1).name.toUpperCase());
  playerLights.update(s,playing&&view==='cockpit',playing,perfFlags.lights,effectsActive(),localDaylight);
- bus.visible=true;mirrors17(dt);if(vehicle.custom20){if(test17){for(const [o] of vehicle.customOriginal20)o.visible=false;vehicle.custom20.visible=true}else{vehicle.custom20.removeFromParent();vehicle.custom20=null;for(const [o,old] of vehicle.customOriginal20)o.visible=old}}
+ bus.visible=true;bus.updateWorldMatrix(true,false);mirrors17(dt);if(vehicle.custom20){if(test17){for(const [o] of vehicle.customOriginal20)o.visible=false;vehicle.custom20.visible=true}else{vehicle.custom20.removeFromParent();vehicle.custom20=null;for(const [o,old] of vehicle.customOriginal20)o.visible=old}}
  for(const o of customWorld20)o.visible=Math.hypot(s.x-o.position.x,s.z-o.position.z)<(Number(settings.renderDistance)||560)+100;
  const fx=Math.sin(s.yaw),fz=-Math.cos(s.yaw),rx=Math.cos(s.yaw),rz=Math.sin(s.yaw);
  if(!playing){bus.visible=true;cab.visible=false;camera.position.set(s.x+fx*20+rx*12,base+5.5,s.z+fz*20+rz*12);camera.lookAt(s.x+fx*3,base+1.6,s.z+fz*3);}
@@ -409,37 +415,22 @@ function updateCamera(dt){
  const distance=orbitDistance*Math.cos(orbitPitch),a=s.yaw+orbitAz;
  camera.position.set(tx-Math.sin(a)*distance,Math.max(base+1.7+orbitDistance*Math.sin(orbitPitch),osmWorld.terrain.at(tx-Math.sin(a)*distance,tz+Math.cos(a)*distance)+1.4),tz+Math.cos(a)*distance);camera.lookAt(tx,base+1.65,tz);}
  else{
-  bus.visible=true;cab.visible=true;
-  const eye=driverEye20(s,bus);camera.position.copy(eye);
-  const baseLook=bus.localToWorld(new THREE.Vector3(-.69,vehicle.historic?-2.62:vehicle.urbanR4?-1.35:1.92,-configFor(s).front-15));
-  camera.lookAt(baseLook);cab.position.copy(bus.localToWorld(driverEyeLocal21(s).add(new THREE.Vector3(.13,0,0))));cab.quaternion.copy(bus.quaternion);cab.scale.setScalar(.40);cab.updateMatrixWorld(true);
-  if(vehicle.historic||vehicle.urbanR4){for(const ch of cab.children)ch.visible=false;}
-  else {
-   // A pillars stay fixed relative to the vehicle at the windshield.
-   for(const [i,p] of cockpit.pillars.entries()){
-    const wp=bus.localToWorld(new THREE.Vector3(i?1.19:-1.19,2.21,-configFor(s).front+.43));
-    p.position.copy(cab.worldToLocal(wp));p.scale.set(1.9,1.8,1.7);
-   }
-  }
+  bus.visible=true;cab.visible=false;
+  const profile=cockpitProfile22(s.vehicleId),eye=driverEye20(s,bus);
+  camera.position.copy(eye);
+  const localNormal=new THREE.Vector3(0,profile.pitch,-1).normalize();
   const side=mirrorSide20();if(side)headSide20=side;
   headBlend20+=(Number(!!side)-headBlend20)*(1-Math.exp(-9*dt));
-  const rig=vehicle.rigs?.[headSide20],normal=baseLook.clone().sub(eye).normalize();
+  const rig=vehicle.rigs?.[headSide20];
   let desired=clamp(s.steer/35,-1,1)*.19*(.3+.7*Math.min(1,Math.abs(s.speed)/4));
   if(held.has('Digit1'))desired=-.75;else if(held.has('Digit2'))desired=.75;
   glance+=(desired-glance)*(1-Math.exp(-dt*5));
-  normal.applyAxisAngle(new THREE.Vector3(0,1,0),-glance);
-  // Widen the ordinary view enough to contain both physical mirror heads on landscape screens.
-  camera.updateMatrixWorld(true);
-  let fit=0;for(const r of Object.values(vehicle.rigs)){
-   const v=bus.localToWorld(r.nominal.clone()).applyMatrix4(camera.matrixWorldInverse);
-   if(v.z<-.03)fit=Math.max(fit,Math.abs(v.x)/(-v.z*camera.aspect*.85),Math.abs(v.y)/(-v.z*.78));
-  }
-  const defaultFov=clamp(2*Math.atan(fit)*180/Math.PI,vehicle.historic?72:67,camera.aspect<.8?94:112);
+  localNormal.applyAxisAngle(new THREE.Vector3(0,1,0),-glance);
+  const normal=localNormal.applyQuaternion(bus.getWorldQuaternion(new THREE.Quaternion()));
+  const defaultFov=cockpitFov22(profile,camera.aspect);
   if(rig&&headBlend20>.0001){
-   const shifted=eye.clone().add(new THREE.Vector3(headSide20*.16,.02,-.10).applyQuaternion(bus.quaternion));
-   camera.position.lerp(shifted,headBlend20*.45);
    const target=s.damage[headSide20]?.attached?rig.face.getWorldPosition(new THREE.Vector3()):bus.localToWorld(rig.nominal.clone());
-   normal.lerp(target.sub(camera.position).normalize(),headBlend20).normalize();
+   normal.lerp(target.sub(eye).normalize(),headBlend20).normalize();
   }
   camera.lookAt(camera.position.clone().add(normal));camera.rotateZ(Math.atan(s.roll||0));
   const zoom=defaultFov*(1-headBlend20)+45*headBlend20;
@@ -514,11 +505,7 @@ function tick(now){
  try{
   if(renderer.info){renderer.info.autoReset=false;renderer.info.reset();}
   if(renderMode==='webgl'&&playing&&settings.mirrors!=='off'&&perfFlags.mirrors)cockpit.renderMirrors(renderer,scene,bus,s,now,settings.mirrors,driverEye20(s,bus));
-  if(renderMode==='webgl'&&playing&&view==='cockpit'){
-   const prevAuto=renderer.autoClear;
-   try{renderDrivingWorld20();cab.visible=true;cabAmbient.intensity=.22+localDaylight*1.88+(s.interiorLights&&s.battery?.35:0);cabSun.intensity=.08+localDaylight*1.22;renderer.autoClear=false;if(!vehicle.urbanR4) {renderer.clearDepth();renderer.render(cabinScene,camera);}}
-   finally{renderer.autoClear=prevAuto;cab.visible=true;}
-  }else renderWorld();
+  if(renderMode==='webgl'&&playing&&view==='cockpit')renderDrivingWorld20();else renderWorld();
  }catch(e){if(renderMode==='webgl'){try{console.warn('Martin SIM render fallback:',e);useFallback();renderer.render(scene,camera);}catch(err){cancelAnimationFrame(frameId);window.martinStartupError(err);}}else{cancelAnimationFrame(frameId);window.martinStartupError(e);}}
  cpuTimes.render=performance.now()-stamp;perfTick(now,raw*1000);
 }
@@ -529,4 +516,4 @@ saveSettings();if(typeof PROJECT_DATA!=='undefined'&&typeof location!=='undefine
 requestAnimationFrame(tick);window.martinReady=true;window.MartinLoading?.ready();updateMenuCareer();$('bootStatus').textContent=renderMode==='canvas'?'Úsporné 3D zobrazenie':'Pripravené na jazdu';
 // Small test/debug interface: read-only snapshot for automated testing, no cheat controls.
 window.addEventListener('pagehide',persistCare);
-window.martinSim={snapshot:()=>({performance:{...perfStats},state:structuredClone(s),variant:routeOption(),routeId:route.id,routeLength:TOTAL,stopCount:STOPS.length,map:{roads:MARTIN_DATA.roads.length,buildings:MARTIN_DATA.buildings.length,stops:MARTIN_DATA.stops.length,tiles:osmWorld.loaded.size,heightAMSL:Math.round((s.y||0)+350),waitingPeople:osmWorld.waitingCount(),stopAssets:osmWorld.stopAssets.length,bridges:osmWorld.roads.filter(r=>r.bridge).length,parking:osmWorld.parking.length,fuelStations:osmWorld.fuelStations.length,controls:osmWorld.controls.length,railCrossings:osmWorld.railwayCrossings.length,specialBuildings:osmWorld.buildings.filter(b=>b.special).length,aiBuses:busTraffic.buses.filter(Boolean).length},mode,paused,playing,audio:busAudio.status(),glance,mirrorFrames:cockpit.mirrorFrames(),trafficModels:ambientTraffic.cars.filter(Boolean).map(c=>c.model),aiBuses:busTraffic.buses.filter(Boolean).map(b=>({type:b.busType,line:b.route.line,next:b.route.stops[b.next]?.name,speed:b.speed,doors:b.doors,x:b.x,z:b.z,lod:b.lod,variant:b.variant,dir:b.dir,progress:b.progress})),trains:railTraffic.trains.map(t=>({cars:t.cars,path:t.path.id,progress:t.progress,dir:t.dir,lod:t.lod,speed:t.speed,dwell:t.dwell})),trafficCount:settings.traffic?ambientTraffic.cars.filter(Boolean).length:0,view,orbitAz,orbitDistance,career:{...career},projection:{...projection}}),mapAudit:()=>({stops:osmWorld.stopAssets.map(a=>({id:a.st.id,anchorId:a.anchorId,name:a.name,way:a.n.road.way,hw:a.n.road.hw,x:a.x,z:a.z})),lanes:osmWorld.roads.map(r=>({way:r.way,lanes:r.lanes,width:r.width,minWidth:Math.min(roadHalf(r,0),roadHalf(r,r.len))*2}))}),career:()=>({...career}),version:'0.10.021',renderer:()=>renderMode};
+window.martinSim={snapshot:()=>({performance:{...perfStats},state:structuredClone(s),variant:routeOption(),routeId:route.id,routeLength:TOTAL,stopCount:STOPS.length,map:{roads:MARTIN_DATA.roads.length,buildings:MARTIN_DATA.buildings.length,stops:MARTIN_DATA.stops.length,tiles:osmWorld.loaded.size,heightAMSL:Math.round((s.y||0)+350),waitingPeople:osmWorld.waitingCount(),stopAssets:osmWorld.stopAssets.length,bridges:osmWorld.roads.filter(r=>r.bridge).length,parking:osmWorld.parking.length,fuelStations:osmWorld.fuelStations.length,controls:osmWorld.controls.length,railCrossings:osmWorld.railwayCrossings.length,specialBuildings:osmWorld.buildings.filter(b=>b.special).length,aiBuses:busTraffic.buses.filter(Boolean).length},mode,paused,playing,audio:busAudio.status(),glance,mirrorFrames:cockpit.mirrorFrames(),trafficModels:ambientTraffic.cars.filter(Boolean).map(c=>c.model),aiBuses:busTraffic.buses.filter(Boolean).map(b=>({type:b.busType,line:b.route.line,next:b.route.stops[b.next]?.name,speed:b.speed,doors:b.doors,x:b.x,z:b.z,lod:b.lod,variant:b.variant,dir:b.dir,progress:b.progress})),trains:railTraffic.trains.map(t=>({cars:t.cars,path:t.path.id,progress:t.progress,dir:t.dir,lod:t.lod,speed:t.speed,dwell:t.dwell})),trafficCount:settings.traffic?ambientTraffic.cars.filter(Boolean).length:0,view,orbitAz,orbitDistance,career:{...career},projection:{...projection}}),mapAudit:()=>({stops:osmWorld.stopAssets.map(a=>({id:a.st.id,anchorId:a.anchorId,name:a.name,way:a.n.road.way,hw:a.n.road.hw,x:a.x,z:a.z})),lanes:osmWorld.roads.map(r=>({way:r.way,lanes:r.lanes,width:r.width,minWidth:Math.min(roadHalf(r,0),roadHalf(r,r.len))*2}))}),career:()=>({...career}),version:'0.10.022',renderer:()=>renderMode};

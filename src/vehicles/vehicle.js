@@ -203,7 +203,7 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
  let urbanBattery,urbanEngine,urbanHeat,urbanWings=[],sorDeck,sorLowerConsole,sorPCMount,sorTell,sorTellMat,sorTellCanvas,sorGear=[],sorDoors=[],sorH,sorV,sorPhoto,sorLight,sorInterior,sorHazard,sorKneeling,sorRockers=[];
  if(custom){
   sidePanel.visible=false;parkingBase.visible=false;ventL.visible=ventR.visible=false;dashboardBase.visible=false;
-  controls.length=0;
+  controls.length=0;controls.push(pcScreen);
   sorDeck=new THREE.Group();sorDeck.name=isUrban?'UrbanWay sloping dashboard':'SOR sloping dashboard';cab.add(sorDeck);
   const bezel=material(0x1e2224,{roughness:.79}),housing=material(0x444749,{roughness:.86}),inset=material(0x303335,{roughness:.76}),rubber=material(0x191c1e,{roughness:.9});
   // Shared top edge and one slope. Deep backing connects the face to the dash body.
@@ -365,8 +365,8 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
   mirrors.push({side,target,camera:mc});
 
  }
- function layout(aspect,touch){
-  const l=custom?sorDashboardLayout(aspect,touch):dashboardLayout(aspect,touch),p=custom?sorPCLayout(aspect,touch):pcLayout(aspect,touch);if(isUrban||isCrossway){l.tilt=-Math.PI*.22;l.y-=.03;}
+ function layout(aspect,touch,pcOverride){
+  const l=custom?sorDashboardLayout(aspect,touch):dashboardLayout(aspect,touch),p=custom?sorPCLayout(aspect,touch):pcLayout(aspect,touch);if(pcOverride)Object.assign(p,pcOverride);if(isUrban||isCrossway){l.tilt=-Math.PI*.22;l.y-=.03;}
   if(custom){
    sorDeck.position.set(l.x,l.y,l.z);sorDeck.rotation.x=l.tilt;sorDeck.scale.setScalar(l.scale);
    sorLowerConsole.position.set(l.x,l.y-.52*l.scale,l.z+.10*l.scale);sorLowerConsole.scale.setScalar(l.scale);

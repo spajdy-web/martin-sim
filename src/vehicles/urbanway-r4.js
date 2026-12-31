@@ -17,12 +17,4 @@ function makeUrbanwayR4(player=false,lod=0){
 }
 // Fixed 3D mounting of the unchanged original dashboard controls, display,
 // computer and wheel. The approved R4 mount is shared with the preview.
-function mountUrbanwayR4(model,c){
- c.layout(1.6,false);
- const mount=new THREE.Group();mount.name='Legacy_dashboard_spatial_mount';mount.position.set(-.57,1.91,-4.96);mount.scale.setScalar(.38);model.asset.cab.add(mount);
- for(const o of [...c.cab.children]){
-  if(o===c.sorDeck||['Trip computer','Steering wheel','SOR lower console','SOR PC mounting bracket'].includes(o.name))mount.add(o);
- }
- c.worldMount=mount;
- return mount;
-}
+function mountUrbanwayR4(model,c){return mountCabin22(model,c,'urbanway');}
