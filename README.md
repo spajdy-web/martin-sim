@@ -65,3 +65,6 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 - [História starších buildov](docs/README_legacy.md)
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
+
+
+temp line
