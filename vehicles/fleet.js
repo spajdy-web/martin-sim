@@ -1,10 +1,10 @@
-import {getProject,saveProject,exportProject,FLEET_LIST} from '../shared/project.js?v=0.11.000';
+import {getProject,saveProject,exportProject,FLEET_LIST} from '../shared/project.js?v=0.11.001';
 const $=id=>document.getElementById(id),status=$('status');
 let p;
 function el(tag,txt){const n=document.createElement(tag);if(txt!=null)n.textContent=txt;return n}
 function draw(){const root=$('fleet');root.replaceChildren();for(const [id,name] of FLEET_LIST){const f=p.fleet[id],card=el('section');card.className='panel';card.append(el('h2',name));if(id==='sor'){const link=el('a','Aktualizovať balík SOR · '+(p.sorPackage?.name||'vstavaný R2'));link.href='../import/';card.append(link)}const l=el('label');l.className='inline';const c=el('input');c.type='checkbox';c.checked=f.campaign;c.onchange=()=>{f.campaign=c.checked;status.textContent='Neuložené zmeny'};l.append(c,el('span','Povoliť v kampani'));card.append(l);const revision=el('input');revision.value=f.revision;revision.maxLength=120;revision.oninput=()=>{f.revision=revision.value;status.textContent='Neuložené zmeny'};const r=el('label','Revízia modelu');r.append(revision);card.append(r);
  const v=el('label','Testovacia náhrada exteriéru');const select=el('select');select.append(new Option('Pôvodný model',''));for(const a of p.assets.filter(a=>a.kind==='vehicle'))select.append(new Option(a.name,a.id));select.value=f.testAsset||'';select.disabled=id==='ik08'||id==='ik10';select.onchange=()=>{if(select.value)f.testAsset=select.value;else delete f.testAsset;status.textContent='Neuložené zmeny'};v.append(select);card.append(v);
- const link=el('button','Uložiť a spustiť test →');link.onclick=async()=>{try{p=await saveProject(p);location.href='../game/?v=0.11.000&test='+encodeURIComponent(id)}catch(e){status.textContent=e.message}};card.append(link);root.append(card)}}
+ const link=el('button','Uložiť a spustiť test →');link.onclick=async()=>{try{p=await saveProject(p);location.href='../game/?v=0.11.001&test='+encodeURIComponent(id)}catch(e){status.textContent=e.message}};card.append(link);root.append(card)}}
 try{p=await getProject();draw();status.textContent='Zmeny sa použijú pri ďalšom otvorení hry.'}catch(e){status.textContent=e.message}
 $('save').onclick=async()=>{try{p=await saveProject(p);draw();status.textContent='Uložené.'}catch(e){status.textContent=e.message}};
 $('export').onclick=async()=>{try{p=await saveProject(p);await exportProject(p);status.textContent='ZIP obsahuje projektovú konfiguráciu a importované GLB.'}catch(e){status.textContent=e.message}};

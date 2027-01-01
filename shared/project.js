@@ -1,15 +1,20 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.11.000';
+export const VERSION='0.11.001';
 export function releaseURL(path,revision=VERSION){const u=new URL(path,ROOT);u.searchParams.set('v',revision);return u;}
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
 export const EDIT_KEYS=['roads','buildings','stops','trees','crossings','trafficSigns','signals','streetProps','landscape','railCrossings','spawns','routes'];
 export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:Object.fromEntries(EDIT_KEYS.map(k=>[k,{}])),assets:[],placements:[]});
-const DB='martin-sim-studio-v1';
+const DB='martin-sim-studio-v1',BACKUP='martin-sim-project-snapshot-v1';
+export function mapInfo(p){const edits=Object.values(p.edits||{}).reduce((n,a)=>n+Object.keys(a).length,0);return {revision:p.mapRevision||'published',edits,placements:p.placements?.length||0};}
+function shadowRead(){try{const s=globalThis.localStorage?.getItem(BACKUP);return s?JSON.parse(s):null}catch{return null}}
+function shadowWrite(p){try{if(p)globalThis.localStorage?.setItem(BACKUP,JSON.stringify(p));else globalThis.localStorage?.removeItem(BACKUP);return !!globalThis.localStorage}catch{return false}}
+
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function io(key,value){const db=await openDB();try{return await new Promise((ok,no)=>{const tx=db.transaction('files',value===undefined?'readonly':'readwrite'),st=tx.objectStore('files'),r=value===undefined?st.get(key):st.put(value,key);tx.oncomplete=()=>ok(r.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}finally{db.close()}}
 export function validateProject(raw){
  if(raw?.format!=='martin-sim-project'||raw.version!==1)throw Error('Nepodporovaný formát projektu.');
  const p=defaultProject();
+ if(typeof raw.mapRevision==='string')p.mapRevision=raw.mapRevision.slice(0,100);if(Number.isFinite(raw.savedAt))p.savedAt=raw.savedAt;
  for(const [id] of FLEET_LIST){const f=raw.fleet?.[id];if(f)p.fleet[id]={campaign:f.campaign===true,revision:String(f.revision||'built-in').slice(0,120),...(typeof f.testAsset==='string'?{testAsset:f.testAsset}:{})};}
  for(const k of Object.keys(p.edits)){
   for(const [id,row] of Object.entries(raw.edits?.[k]||{})){
@@ -24,7 +29,7 @@ export function validateProject(raw){
    const points=pointKeys.includes(k)?[row.p]:row.p;
    if(!Array.isArray(points)||points.length<(pointKeys.includes(k)?1:k==='buildings'||k==='landscape'&&row.kind==='land'?3:2)||points.length>20000||!points.every(pt=>Array.isArray(pt)&&pt.length===2&&pt.every(v=>Number.isFinite(v)&&Math.abs(v)<100000)))throw Error('Neplatné súradnice '+id);
    if(k==='roads'&&(!Array.isArray(row.n)||row.n.length!==points.length||!row.n.every(n=>typeof n==='string')))throw Error('Neplatná topológia '+id);
-   p.edits[k][id]={id,p:row.p,tags,...(k==='roads'?{n:row.n}:k==='stops'?{type:row.type==='way'?'way':'node'}:k==='landscape'?{kind:['land','rail','barrier','path','waterline'].includes(row.kind)?row.kind:'land'}:{})};
+   p.edits[k][id]={id,p:row.p,tags,...(k==='roads'?{n:row.n,...(row.laneLayout?{laneLayout:validateLaneLayout(row.laneLayout)}:{})}:k==='stops'?{type:row.type==='way'?'way':'node'}:k==='landscape'?{kind:['land','rail','barrier','path','waterline'].includes(row.kind)?row.kind:'land'}:{})};
   }
  }
  const ids=new Set();
@@ -37,19 +42,32 @@ export function validateProject(raw){
  }
  return p;
 }
+// Lane records use normalized chainage, signed lateral metres, and independent widths.
+export function validateLaneLayout(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>8)throw Error('Neplatný profil pruhov');
+ return rows.map(a=>{
+  if(!Array.isArray(a.nodes)||a.nodes.length<2||a.nodes.length>512||a.nodes[0][0]!==0||a.nodes.at(-1)[0]!==1||!a.nodes.every((n,i)=>Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)&&n[0]>=0&&n[0]<=1&&Math.abs(n[1])<=30&&n[2]>=0&&n[2]<=8&&(!i||n[0]>a.nodes[i-1][0])))throw Error('Neplatné uzly pruhu');
+  const out={nodes:a.nodes.map(n=>[...n])};
+  if(a.links!==undefined){if(!Array.isArray(a.links)||a.links.length>32||!a.links.every(l=>typeof l.way==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(l.way)&&Number.isInteger(l.lane)&&l.lane>=0&&l.lane<8))throw Error('Neplatné spojenie pruhu');out.links=a.links.map(l=>({way:l.way,lane:l.lane}));}
+  if(a.arrows!==undefined){if(!Array.isArray(a.arrows)||a.arrows.length>128||!a.arrows.every(m=>Number.isFinite(m.s)&&m.s>=0&&m.s<=1&&typeof m.type==='string'&&/^(through|left|right|reverse)(;(through|left|right|reverse))*$/.test(m.type)&&Number.isFinite(m.size)&&m.size>=.5&&m.size<=2))throw Error('Neplatná šípka');out.arrows=a.arrows.map(m=>({...m}));}
+  return out;
+ });
+}
 export async function getProject(){
  const res=await fetch(releaseURL('data/project.json'),{cache:'no-cache'});if(!res.ok)throw Error('Projektové dáta sa nenačítali');
  const base=validateProject(await res.json());
- let local;try{local=await io('project')}catch(e){console.warn('Lokálne úpravy nie sú dostupné',e)}
+ let local,error;try{local=await io('project')}catch(e){error=e}const shadow=shadowRead();if(shadow&&(!local||(shadow.savedAt||0)>(local.savedAt||0)))local=shadow;
+ if(error&&!local)throw Error('Lokálne úložisko editora nie je dostupné. Otvor hru a editor na rovnakej adrese a povoľ úložisko.');
  return local?validateProject(local):base;
 }
-export async function resetProject(){await io('project',null);return getProject()}
-export async function saveProject(p){const v=validateProject(p);await io('project',v);return v}
+export async function resetProject(){await io('project',null);shadowWrite(null);return getProject()}
+export async function saveProject(p){const v=validateProject(p);v.savedAt=Date.now();v.mapRevision=uid();try{await io('project',v);const read=await io('project');if(read?.mapRevision!==v.mapRevision)throw Error('Uložené dáta sa nezhodujú')}catch(e){if(!shadowWrite(v))throw e;return v}shadowWrite(v);return v}
 export async function putAsset(id,file,revision){await io('asset:'+id,{file,revision})}
 export async function getAsset(a){let value;try{value=await io('asset:'+a.id)}catch{}if(value?.file instanceof Blob&&value.revision===a.revision)return value.file;const r=await fetch(releaseURL(a.file,a.revision));if(!r.ok)throw Error('Chýba model '+a.name);return await r.blob()}
 export const MAP_KEYS=['metadata','roads','buildings','stops','routes','trees','crossings','signals','landscape','streetProps','parkingAreas','fuelAreas','businesses','trafficSigns','railCrossings','specialPOIs','specialAreas','spawns'];
 export async function readMap(keys=MAP_KEYS){return Object.fromEntries(await Promise.all(keys.map(async k=>{const r=await fetch(releaseURL('data/map/'+k+'.json'));if(!r.ok)throw Error('Chýba mapa '+k);return [k,await r.json()]})))}
-export function applyEdits(map,p){for(const [k,changes] of Object.entries(p.edits)){if(!map[k])continue;const rows=new Map(map[k].map(a=>[a.id,a]));for(const [id,row] of Object.entries(changes))row?rows.set(id,row):rows.delete(id);map[k]=[...rows.values()]}return map}
+export function applyEdits(map,p){for(const [k,changes] of Object.entries(p.edits)){if(!map[k])continue;const rows=new Map(map[k].map(a=>[a.id,a]));for(const [id,row] of Object.entries(changes))row?rows.set(id,{...row,studioEdited:true}):rows.delete(id);map[k]=[...rows.values()]}return map}
+export async function loadMapProject(){const [project,base]=await Promise.all([getProject(),readMap()]);return {project,base,map:applyEdits({...base},project),info:mapInfo(project)}}
 export function download(data,name,type='application/json'){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 export const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 export function exportSave(career){return {format:'martin-sim-career',version:1,savedAt:new Date().toISOString(),career:structuredClone(career)}}

@@ -8,7 +8,25 @@ function makeTrafficGraph(roads){
  function endKey(r,which){return which===0?(r.idA||r.ax.toFixed(2)+','+r.az.toFixed(2)):(r.idB||r.bx.toFixed(2)+','+r.bz.toFixed(2));}
  function add(k,edge,dir){if(!nodes.has(k))nodes.set(k,[]);nodes.get(k).push({edge,dir});}
  for(const r of edges){if(!r.one||!r.reverse)add(endKey(r,0),r,1);if(!r.one||r.reverse)add(endKey(r,1),r,-1);}
- function choices(c){return (nodes.get(endKey(c.edge,c.dir>0?1:0))||[]).filter(n=>n.edge!==c.edge&&Math.abs((c.dir>0?c.edge.by:c.edge.ay)-(n.dir>0?n.edge.ay:n.edge.by))<2.2).map(n=>{const fx=c.edge.dx*c.dir,fz=c.edge.dz*c.dir,tx=n.edge.dx*n.dir,tz=n.edge.dz*n.dir,dot=fx*tx+fz*tz,cross=fx*tz-fz*tx;return {...n,dot,flag:dot>.72?'through':cross>0?'right':'left'};});}
+ function choices(c){
+  const r=c.edge,dir=c.dir,idx=lanePhysicalIndex(r,dir,c.lane??0),row=r.laneLayout?.[idx],atEnd=dir===1?r.wayEnd:r.wayStart;
+  const list=[];
+  for(const n of nodes.get(endKey(r,dir>0?1:0))||[]){
+   if(n.edge===r&&(!atEnd||!row?.links?.some(x=>x.way===r.way)))continue;
+   if(Math.abs((dir>0?r.by:r.ay)-(n.dir>0?n.edge.ay:n.edge.by))>=2.2)continue;
+   const fx=r.dx*dir,fz=r.dz*dir,tx=n.edge.dx*n.dir,tz=n.edge.dz*n.dir,dot=fx*tx+fz*tz,cross=fx*tz-fz*tx,flag=laneFlag(dot,cross),same=r.way===n.edge.way&&dir===n.dir;
+   if(same){list.push({...n,dot,flag:'through',...(r.laneLayout?{lane:c.lane??0}:{})});continue;}
+   if(atEnd&&row?.links!==undefined){
+    for(const l of row.links)if(l.way===n.edge.way&&laneDirection(n.edge,l.lane)===n.dir&&laneAccept(laneAllowed(r,dir,c.lane??0),flag)&&(!n.edge.laneLayout||sampleLane(n.edge.laneLayout[l.lane],n.dir===1?0:1)[1]>=1.5))list.push({...n,dot,flag,lane:laneTravelIndex(n.edge,n.dir,l.lane),explicit:true});
+    continue;
+   }
+   if((r.manual||row)&&!laneAccept(laneAllowed(r,dir,c.lane??0),flag))continue;
+   if(n.edge.laneLayout){
+    const target=Array.from({length:n.edge.lanes},(_,j)=>j).filter(j=>laneDirection(n.edge,j)===n.dir&&sampleLane(n.edge.laneLayout[j],n.dir===1?0:1)[1]>=1.5);
+    for(const j of target){const k=laneTravelIndex(n.edge,n.dir,j);list.push({...n,dot,flag,lane:k,preferred:Math.abs(k-(c.lane??0))});}
+   }else list.push({...n,dot,flag});
+  }return list;
+ }
  // Find legal exits on the directed circle. A complete reservation is computed
  // once, not every frame or at each tiny segment of the roundabout.
  const circleCache=new WeakMap();
@@ -21,13 +39,13 @@ function buildTraffic(world,scene){
  function chooseModels(){for(let i=0;i<count;i++){if(models[i])models[i].g.visible=false;types[i]=Math.floor(rand()*CITY_CARS.length);let m=modelPool[i].get(types[i]);for(const [id,old] of modelPool[i])if(id!==types[i]){scene.remove(old.g);const geos=new Set(),mats=new Set();old.g.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)mats.add(o.material);});for(const g of geos)g.dispose();for(const mat of mats)mat.dispose();modelPool[i].delete(id);}if(!m){m=cityCarMesh(types[i],CAR_COLORS[Math.floor(rand()*CAR_COLORS.length)]);scene.add(m.g);modelPool[i].set(types[i],m);}models[i]=m;m.g.visible=false;}}
  const cars=[],previousCars=new Map(),activeContacts=new Set();let rng=1,active=false;
  function rand(){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;}
- function lanePos(r,dir,u,index=0){const side=roadO(r,u,laneCenter(r,dir,index));return {x:r.ax+r.dx*u-r.dz*side,z:r.az+r.dz*u+r.dx*side,y:world.surfaceBase?world.surfaceBase(r,u,side)+.27:world.roadY(r,u)+.27,yaw:Math.atan2(r.dx*dir,-r.dz*dir)};}
- function laneIndex(r,dir){const n=Math.max(1,dir===1?r.forward:r.backward),tags=(dir===1?r.turnF:r.turnB)||[];let best=0;for(let i=0;i<n;i++){let tag=tags[tags.length-1-i]||'';if(tag.includes('through')||tag==='none'||tag===''){best=i;break;}}return best;}
- function nextEdge(c){const tags=c.dir===1?c.edge.turnF:c.edge.turnB,turn=tags?.[tags.length-1-c.lane]||'',ranked=choices(c).map(n=>{const matches=!turn||turn==='none'||laneMovements(turn).includes(n.flag)||turn.includes('merge')&&n.dot>.45;return {...n,score:n.dot+rand()*.16+(matches?.45:-1.6)};}).sort((a,b)=>b.score-a.score);return ranked[0]||(!c.edge.one?{edge:c.edge,dir:-c.dir,flag:'left',dot:-1}:null);}
+ function lanePos(r,dir,u,index=0){const nominal=laneCenter(r,dir,index),side=roadO(r,u,nominal),p=r.laneLayout?roadPoint(r,u,nominal):[r.ax+r.dx*u-r.dz*side,r.az+r.dz*u+r.dx*side];let yaw=Math.atan2(r.dx*dir,-r.dz*dir);if(r.laneLayout){const a=roadPoint(r,Math.max(0,u-.4),nominal),b=roadPoint(r,Math.min(r.len,u+.4),nominal);yaw=Math.atan2((b[0]-a[0])*dir,-(b[1]-a[1])*dir)}return {x:p[0],z:p[1],y:world.surfaceBase?world.surfaceBase(r,u,side)+.27:world.roadY(r,u)+.27,yaw};}
+ function laneIndex(r,dir){const n=Math.max(1,dir===1?r.forward:r.backward),tags=(dir===1?r.turnF:r.turnB)||[];let best=0;for(let i=0;i<n;i++){let tag=tags[tags.length-1-i]||'';if(r.laneLayout&&sampleLane(r.laneLayout[lanePhysicalIndex(r,dir,i)],clamp((r.wayD+r.len/2)/r.wayLength,0,1))[1]<1.5)continue;if(tag.includes('through')||tag==='none'||tag===''){best=i;break;}}return best;}
+ function nextEdge(c){const tags=c.dir===1?c.edge.turnF:c.edge.turnB,turn=tags?.[tags.length-1-c.lane]||'',ranked=choices(c).map(n=>{const matches=!turn||turn==='none'||laneMovements(turn).includes(n.flag)||turn.includes('merge')&&n.dot>.45;return {...n,score:n.dot+rand()*.16+(matches?.45:-1.6)-(n.preferred||0)*.4};}).sort((a,b)=>b.score-a.score);return ranked[0]||(!c.edge.manual&&!c.edge.one?{edge:c.edge,dir:-c.dir,flag:'left',dot:-1}:null);}
  function fillPlan(c){let probe=c,remaining=0;for(let j=0;j<28&&remaining<135;j++){
-  if(probe.edge.roundabout){const exits=circleExits(probe);if(exits.length){const path=exits[Math.floor(rand()*exits.length)];c.plan.push(...path);remaining+=path.reduce((sum,n)=>sum+n.edge.len,0);const n=path.at(-1);probe={edge:n.edge,dir:n.dir,lane:laneIndex(n.edge,n.dir)};continue;}}
-  const n=nextEdge(probe);if(!n)break;c.plan.push(n);remaining+=n.edge.len;probe={edge:n.edge,dir:n.dir,lane:laneIndex(n.edge,n.dir)};
-  if(probe.edge.roundabout){const exits=circleExits(probe);if(exits.length){const path=exits[Math.floor(rand()*exits.length)];c.plan.push(...path);remaining+=path.reduce((sum,n)=>sum+n.edge.len,0);const e=path.at(-1);probe={edge:e.edge,dir:e.dir,lane:laneIndex(e.edge,e.dir)};} }
+  if(probe.edge.roundabout&&!probe.edge.manual){const exits=circleExits(probe);if(exits.length){const path=exits[Math.floor(rand()*exits.length)];c.plan.push(...path);remaining+=path.reduce((sum,n)=>sum+n.edge.len,0);const n=path.at(-1);probe={edge:n.edge,dir:n.dir,lane:n.lane??laneIndex(n.edge,n.dir)};continue;}}
+  const n=nextEdge(probe);if(!n)break;c.plan.push(n);remaining+=n.edge.len;probe={edge:n.edge,dir:n.dir,lane:n.lane??laneIndex(n.edge,n.dir)};
+  if(probe.edge.roundabout&&!probe.edge.manual){const exits=circleExits(probe);if(exits.length){const path=exits[Math.floor(rand()*exits.length)];c.plan.push(...path);remaining+=path.reduce((sum,n)=>sum+n.edge.len,0);const e=path.at(-1);probe={edge:e.edge,dir:e.dir,lane:e.lane??laneIndex(e.edge,e.dir)};} }
  }}
  let spawnPool=[],spawnX=Infinity,spawnZ=Infinity;const spawnRetry=Array(count).fill(0);
  function newCar(s,index){
@@ -97,7 +115,7 @@ function buildTraffic(world,scene){
    let runway=ending;for(const e of [c.next,...c.plan]){if(!e||e.edge.way!==c.edge.way||e.dot<.96||e.edge.roundabout)break;runway+=e.edge.len;if(e.dir===1?e.edge.joinB:e.edge.joinA)break;}
    const clearOpposite=()=>![...nearbyVehicles,...sections].some(a=>{if(!a||a===c||Math.abs((a.y??c.y)-c.y)>2.5)return false;const dx=a.x-c.x,dz=a.z-c.z,along=dx*fx+dz*fz,lat=(dx*(-fz)+dz*fx);return along>-18&&along<90&&lat<-1.8&&lat>-7.5;});
    const canOppose=opposing&&runway>90&&clearOpposite()&&!c.edge.laneTaperRange&&!world.controlAhead(c.x,c.z,fx,fz,70,c.y);
-   if(c.blocked>3&&c.lane===0&&laneClear(1)&&((lanes>1&&!c.edge.turnF.some(t=>t==='left')&&!c.edge.turnB.some(t=>t==='left'))||canOppose)){c.passUntil=time+(canOppose&&lanes===1?7:8);c.passOpposite=canOppose&&lanes===1;c.passWay=c.edge.way;c.lane=1;c.blocked=0;}
+   if(!c.edge.manual&&c.blocked>3&&c.lane===0&&laneClear(1)&&((lanes>1&&!c.edge.turnF.some(t=>t==='left')&&!c.edge.turnB.some(t=>t==='left'))||canOppose)){c.passUntil=time+(canOppose&&lanes===1?7:8);c.passOpposite=canOppose&&lanes===1;c.passWay=c.edge.way;c.lane=1;c.blocked=0;}
    if(c.passUntil&&(time>c.passUntil||c.passOpposite&&(!clearOpposite()||runway<18))&&laneClear(0)){c.lane=0;c.passUntil=0;c.passOpposite=false;}
    if(c.passOpposite&&!clearOpposite())target=Math.min(target,2.0);
    if(s.indicator===-1&&s.speed<2&&s.doors.every(d=>!d)&&nearestAhead<18&&nearestAhead>0)target=Math.min(target,Math.max(0,(nearestAhead-5)*.4));
@@ -106,7 +124,7 @@ function buildTraffic(world,scene){
    const prior=c.speed;c.speed=approach(c.speed,target,(target<c.speed?(local?6:2.45):1.55)*dt);c.braking=c.speed<prior-.035;c.phase-=c.speed*dt/models[c.index].rad;c.u+=c.dir*c.speed*dt;
    for(let j=0;j<4&&(c.u<0||c.u>c.edge.len);j++){
     const over=c.dir>0?c.u-c.edge.len:-c.u,n=c.next||nextEdge(c);if(!n){c.u=clamp(c.u,0,c.edge.len);c.speed=0;break;}
-    c.previous={edge:c.edge,dir:c.dir,lane:c.lane,end:lanePos(c.edge,c.dir,c.dir>0?c.edge.len:0,c.lane)};c.edge=n.edge;c.dir=n.dir;c.u=c.dir>0?over:c.edge.len-over;if(c.passWay!==c.edge.way){c.passUntil=0;c.passOpposite=false;}c.lane=c.passUntil&&((c.dir===1?c.edge.forward:c.edge.backward)>1||c.passOpposite)?1:laneIndex(c.edge,c.dir);c.next=null;c.ctl=null;c.scanAt=0;
+    c.previous={edge:c.edge,dir:c.dir,lane:c.lane,end:lanePos(c.edge,c.dir,c.dir>0?c.edge.len:0,c.lane)};c.edge=n.edge;c.dir=n.dir;c.u=c.dir>0?over:c.edge.len-over;if(c.passWay!==c.edge.way){c.passUntil=0;c.passOpposite=false;}c.lane=n.lane??(c.passUntil&&((c.dir===1?c.edge.forward:c.edge.backward)>1||c.passOpposite)?1:laneIndex(c.edge,c.dir));if(n.explicit)c.visualLane=c.lane;c.next=null;c.ctl=null;c.scanAt=0;
    }
    if(cars[i]){c.visualLane=approach(c.visualLane??c.lane,c.lane,dt*.65);const n=lanePos(c.edge,c.dir,clamp(c.u,0,c.edge.len),c.visualLane),progress=c.dir>0?c.u:c.edge.len-c.u;
     if(c.previous&&progress<6){const f=clamp(progress/6,0,1),blend=f*f*(3-2*f),p=c.previous.end;n.x=n.x*blend+(p.x+Math.sin(p.yaw)*progress)*(1-blend);n.z=n.z*blend+(p.z-Math.cos(p.yaw)*progress)*(1-blend);}else c.previous=null;

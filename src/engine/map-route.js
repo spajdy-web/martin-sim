@@ -13,12 +13,37 @@ const roadGraphCache=new WeakMap();
 function roadGraph(data){
  if(roadGraphCache.has(data))return roadGraphCache.get(data);
  const nodes=new Map(),edges=new Map();
- function add(a,b,w,p,q){const l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<.01)return;let a0=edges.get(a);if(!a0)edges.set(a,a0=[]);a0.push({from:a,to:b,w,p,q,l});}
+ function add(a,b,w,p,q,dir,profile){const l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l<.01)return;let a0=edges.get(a);if(!a0)edges.set(a,a0=[]);a0.push({from:a,to:b,w,p,q,l,dir,profile});}
  for(const w of data.roads){if(!w.n||['footway','path','cycleway','steps','pedestrian','construction','proposed'].includes(w.tags.highway)||w.tags.access==='private'&&!busRouteRoads(data).has(w.id)||w.tags.motor_vehicle==='no'&&!busRouteRoads(data).has(w.id)||excludedRoadTunnel(w))continue;
-  const pr=roadProfile(w.tags,busRouteRoads(data).has(w.id),w.id);for(let i=0;i<w.n.length;i++){nodes.set(w.n[i],w.p[i]);if(i){if(!pr.one||!pr.reverse)add(w.n[i-1],w.n[i],w,w.p[i-1],w.p[i]);if(!pr.one||pr.reverse)add(w.n[i],w.n[i-1],w,w.p[i],w.p[i-1]);}}
+  const pr=roadProfile(w.tags,busRouteRoads(data).has(w.id),w.id);for(let i=0;i<w.n.length;i++){nodes.set(w.n[i],w.p[i]);if(i){if(!pr.one||!pr.reverse)add(w.n[i-1],w.n[i],w,w.p[i-1],w.p[i],1,pr);if(!pr.one||pr.reverse)add(w.n[i],w.n[i-1],w,w.p[i],w.p[i-1],-1,pr);}}
  }
  function snap(p){let best=null,d=Infinity;for(const [id,q] of nodes){let v=(p[0]-q[0])**2+(p[1]-q[1])**2;if(v<d){best=id;d=v;}}return best;}
- function path(a,b){if(a===b)return [];if(!nodes.has(a)||!nodes.has(b))return null;const costs=new Map([[a,0]]),prev=new Map(),heap=[];const target=nodes.get(b),est=n=>Math.hypot(nodes.get(n)[0]-target[0],nodes.get(n)[1]-target[1]);
+ const hasLanes=data.roads.some(r=>r.laneLayout);
+ function legalPath(a,b,lead=null,tail=null){
+  const heap=[],cost=new Map(),prev=new Map(),target=nodes.get(b);if(!nodes.has(a)||!target)return null;
+  const est=id=>Math.hypot(nodes.get(id)[0]-target[0],nodes.get(id)[1]-target[1]);
+  const push=v=>{heap.push(v);for(let i=heap.length-1;i>0;){const j=(i-1)>>1;if(heap[j].f<=heap[i].f)break;[heap[i],heap[j]]=[heap[j],heap[i]];i=j}};
+  const pop=()=>{const v=heap[0],last=heap.pop();if(heap.length){heap[0]=last;for(let i=0;;){let j=i*2+1;if(j>=heap.length)break;if(j+1<heap.length&&heap[j+1].f<heap[j].f)j++;if(heap[i].f<=heap[j].f)break;[heap[i],heap[j]]=[heap[j],heap[i]];i=j}}return v};
+  const getLanes=e=>Array.from({length:e.profile.lanes},(_,i)=>i).filter(i=>laneDirection(e.profile,i)===e.dir||e.profile.lanes===1);
+  function transitions(old,e,index){
+   if(!old)return e.w.laneLayout?getLanes(e):[null];
+   if(old.w.id===e.w.id&&old.dir===e.dir)return old.w.laneLayout?[index]:[null];
+   if(!old.w.laneLayout&&!e.w.laneLayout)return [null];
+   const dx=(old.q[0]-old.p[0])/old.l,dz=(old.q[1]-old.p[1])/old.l,tx=(e.q[0]-e.p[0])/e.l,tz=(e.q[1]-e.p[1])/e.l,flag=laneFlag(dx*tx+dz*tz,dx*tz-dz*tx);
+   const from={...old.w,profile:old.profile},to={...e.w,profile:e.profile};
+   const options=laneWayTransition(from,old.dir,to,e.dir,flag,index);return options.length?e.w.laneLayout?[...new Set(options.map(a=>a.to))]:[null]:[];
+  }
+  const key=(id,e,i)=>id+'|'+(e?.w.id||'')+'|'+(e?.dir||0)+'|'+(i??'');
+  // Only preserve incoming identity in the modified network. Everywhere else
+  // collapse to the baseline node state to keep the graph small.
+  const relevant=new Set(data.roads.filter(w=>w.laneLayout).flatMap(w=>w.n));
+  const canonical=(id,e,i)=>relevant.has(id)||e?.w.laneLayout?key(id,e,i):id;
+  for(const i of lead?.w?.laneLayout?getLanes(lead):[null]){const k=canonical(a,lead,i);cost.set(k,0);push({k,id:a,e:lead,i,c:0,f:est(a)})}
+  while(heap.length){const v=pop();if(v.c!==cost.get(v.k))continue;if(v.id===b&&(!tail||transitions(v.e,tail,v.i).length)){let out=[],k=v.k;while(prev.has(k)){const a=prev.get(k);out.push(a.edge);k=a.k}return out.reverse()}
+   for(const e of edges.get(v.id)||[])for(const i of transitions(v.e,e,v.i)){const k=canonical(e.to,e,i),c=v.c+e.l*(e.w.tags.highway==='service'?1.25:1);if(c>=(cost.get(k)??Infinity))continue;cost.set(k,c);prev.set(k,{k:v.k,edge:{...e,lane:i}});push({k,id:e.to,e,i,c,f:c+est(e.to)})}
+  }return null;
+ }
+ function path(a,b,lead=null,tail=null){if(hasLanes)return legalPath(a,b,lead,tail);if(a===b)return [];if(!nodes.has(a)||!nodes.has(b))return null;const costs=new Map([[a,0]]),prev=new Map(),heap=[];const target=nodes.get(b),est=n=>Math.hypot(nodes.get(n)[0]-target[0],nodes.get(n)[1]-target[1]);
   function push(v){heap.push(v);for(let i=heap.length-1;i>0;){let j=(i-1)>>1;if(heap[j][0]<=heap[i][0])break;[heap[i],heap[j]]=[heap[j],heap[i]];i=j;}}
   function pop(){const a=heap[0],v=heap.pop();if(heap.length){heap[0]=v;for(let i=0;;){let j=i*2+1;if(j>=heap.length)break;if(j+1<heap.length&&heap[j+1][0]<heap[j][0])j++;if(heap[i][0]<=heap[j][0])break;[heap[i],heap[j]]=[heap[j],heap[i]];i=j;}}return a;}
   push([est(a),a,0]);while(heap.length){const [,id,c]=pop();if(c!==costs.get(id))continue;if(id===b){const out=[];for(let k=b;k!==a;){const v=prev.get(k);out.push(v.edge);k=v.from;}return out.reverse();}
@@ -51,7 +76,7 @@ function makeNavigationRoute(data,from,to,name='Prejazd do vozovne',opts={}){
    if(path&&s>best+3)break;
    let legs=null;
    if(a.e&&b.e&&a.e===b.e&&a.u<=b.u)legs=[cut(a.e,a.q,b.q)];
-   else{const middle=graph.path(a.node,b.node);if(middle)legs=[a.lead,...middle,b.tail];}
+   else{const middle=graph.path(a.node,b.node,a.e,b.e);if(middle)legs=[a.lead,...middle,b.tail];}
    if(!legs)continue;legs=legs.filter(e=>e&&e.l>.015);
    if(!legs.length)continue;
    const score=s+Math.min(14,legs.reduce((n,e)=>n+e.l,0)*.0015);
@@ -59,7 +84,7 @@ function makeNavigationRoute(data,from,to,name='Prejazd do vozovne',opts={}){
   }
  }
  if(!path?.length)throw Error('Prejazd po dostupnej cestnej sieti sa nenašiel.');
- let length=0;const segments=path.filter(e=>e.l>.015).map(e=>{const tx=(e.q[0]-e.p[0])/e.l,tz=(e.q[1]-e.p[1])/e.l,v={s:length,x:e.p[0],z:e.p[1],bx:e.q[0],bz:e.q[1],len:e.l,tx,tz,rx:-tz,rz:tx,profile:roadProfile(e.w.tags,busRouteRoads(data).has(e.w.id),e.w.id),way:e.w.id};length+=e.l;return v;});
+ let length=0;const segments=path.filter(e=>e.l>.015).map(e=>{const tx=(e.q[0]-e.p[0])/e.l,tz=(e.q[1]-e.p[1])/e.l,v={s:length,x:e.p[0],z:e.p[1],bx:e.q[0],bz:e.q[1],len:e.l,tx,tz,rx:-tz,rz:tx,profile:roadProfile(e.w.tags,busRouteRoads(data).has(e.w.id),e.w.id),way:e.w.id,lane:e.lane};length+=e.l;return v;});
  if(!segments.length)throw Error('Už si pri cieli.');
  const at=s=>{s=clamp(s,0,length);const r=segments.find(v=>s<=v.s+v.len)||segments.at(-1),u=clamp(s-r.s,0,r.len);return {...r,s,x:r.x+r.tx*u,z:r.z+r.tz*u};};
  const project=indexedRouteProjector(segments);
@@ -70,30 +95,30 @@ function makeNavigationRoute(data,from,to,name='Prejazd do vozovne',opts={}){
 function makeLineRoute(data,id,short=false){
  const rel=data.routes.find(r=>r.id===id);if(!rel)throw new Error('Chýba relácia autobusovej linky.');
  const ways=new Map(data.roads.map(r=>[r.id,r]));
- const members=rel.tags['studio:auto']==='yes'?[]:rel.members.filter(m=>m.type==='w'&&!m.role&&ways.has(m.ref));
+ const auto=rel.tags['studio:auto']==='yes'||rel.members.some(m=>m.type==='w'&&!m.role&&ways.get(m.ref)?.laneLayout?.some(a=>a.links!==undefined));const members=auto?[]:rel.members.filter(m=>m.type==='w'&&!m.role&&ways.has(m.ref));
  const stopsById=new Map(data.stops.map(s=>[(s.type==='way'?'w':'n')+s.id,s]));
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const graph=roadGraph(data);
  // Determine the initial way direction by connectivity to the second way.
  let segments=[],length=0,previous=null,previousId=null,repairs=0;
- function append(a,b,w){const l=dist(a,b);if(l<.05)return;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;segments.push({s:length,x:a[0],z:a[1],bx:b[0],bz:b[1],len:l,tx,tz,rx:-tz,rz:tx,profile:roadProfile(w.tags,busRouteRoads(data).has(w.id),w.id),way:w.id});length+=l;}
+ function append(a,b,w,lane=null){const l=dist(a,b);if(l<.05)return;const tx=(b[0]-a[0])/l,tz=(b[1]-a[1])/l;segments.push({s:length,x:a[0],z:a[1],bx:b[0],bz:b[1],len:l,tx,tz,rx:-tz,rz:tx,profile:roadProfile(w.tags,busRouteRoads(data).has(w.id),w.id),way:w.id,lane});length+=l;}
  for(let i=0;i<members.length;i++){
   const w=ways.get(members[i].ref),p=w.p.slice(),ids=w.n.slice();
   if(i===0&&members[1]){const next=ways.get(members[1].ref).p;const da=Math.min(dist(p[0],next[0]),dist(p[0],next.at(-1))),db=Math.min(dist(p.at(-1),next[0]),dist(p.at(-1),next.at(-1)));if(da<db){p.reverse();ids.reverse();}}
   if(previous&&dist(previous,p[0])>dist(previous,p.at(-1))){p.reverse();ids.reverse();}
-  if(previous&&dist(previous,p[0])>1.5){let link=graph.path(previousId,ids[0]);if(!link)link=graph.path(graph.snap(previous),graph.snap(p[0]));if(!link)throw new Error('Nesúvislá relácia linky pri ceste '+w.id);for(const e of link)append(e.p,e.q,e.w);repairs++;}
+  if(previous&&dist(previous,p[0])>1.5){let link=graph.path(previousId,ids[0]);if(!link)link=graph.path(graph.snap(previous),graph.snap(p[0]));if(!link)throw new Error('Nesúvislá relácia linky pri ceste '+w.id);for(const e of link)append(e.p,e.q,e.w,e.lane);repairs++;}
   for(let j=1;j<p.length;j++)append(p[j-1],p[j],w);
   previous=p.at(-1);previousId=ids.at(-1);
  }
  function at(s){s=clamp(s,0,length);let lo=0,hi=segments.length-1;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(segments[mid].s<=s)lo=mid;else hi=mid-1;}let r=segments[lo],u=clamp(s-r.s,0,r.len);return {...r,s,x:r.x+r.tx*u,z:r.z+r.tz*u};}
- if(rel.tags['studio:auto']==='yes'){
+ if(auto){
   const ordered=rel.members.filter(m=>m.role.startsWith('stop')).map(m=>stopsById.get(m.type+m.ref)).filter(Boolean);
   if(ordered.length<2)throw Error('Trasa potrebuje aspoň dve zastávky.');
   segments=[];length=0;
   for(let i=1;i<ordered.length;i++){
    const snap=st=>graph.nodes.has(st.id)?st.id:graph.snap(st.p), leg=graph.path(snap(ordered[i-1]),snap(ordered[i]));
    if(!leg?.length)throw Error('Nesúvislá trasa medzi '+ordered[i-1].tags.name+' a '+ordered[i].tags.name);
-   for(const e of leg)append(e.p,e.q,e.w);
+   for(const e of leg)append(e.p,e.q,e.w,e.lane);
   }
  }
  if(!segments.length)throw Error('Trasa nemá cestné úseky.');
@@ -106,7 +131,7 @@ function makeLineRoute(data,id,short=false){
  if(mapped.length>=2&&stopRows.length!==mapped.length){
   // Incomplete relation tail (notably a circular service): rebuild continuously through every listed stop.
   const paths=[];let ok=true;for(let i=1;i<mapped.length;i++){const a=mapped[i-1],b=mapped[i],aa=graph.nodes.has(a.id)?a.id:graph.snap(a.p),bb=graph.nodes.has(b.id)?b.id:graph.snap(b.p),leg=graph.path(aa,bb);if(!leg||!leg.length){ok=false;break;}paths.push(leg);}
-  if(ok){segments=[];length=0;stopRows=[{id:mapped[0].id,name:mapped[0].tags.name,s:0,p:mapped[0].p,time:0}];for(let i=0;i<paths.length;i++){for(const e of paths[i])append(e.p,e.q,e.w);const st=mapped[i+1];stopRows.push({id:st.id,name:st.tags.name,s:length,p:st.p,time:0});}repairs++;inferred=true;}
+  if(ok){segments=[];length=0;stopRows=[{id:mapped[0].id,name:mapped[0].tags.name,s:0,p:mapped[0].p,time:0}];for(let i=0;i<paths.length;i++){for(const e of paths[i])append(e.p,e.q,e.w,e.lane);const st=mapped[i+1];stopRows.push({id:st.id,name:st.tags.name,s:length,p:st.p,time:0});}repairs++;inferred=true;}
  }
  if(stopRows.length<2)throw Error('Málo zastávok '+rel.tags.ref);
  // Start and end are the actual first and last stops, rather than unused relation tails.

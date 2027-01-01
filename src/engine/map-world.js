@@ -10,7 +10,7 @@ const ROAD_UNDERPASS=new Set(['293826017']);
 function excludedRoadTunnel(w){return ['yes','building_passage'].includes(w.tags.tunnel)&&!ROAD_UNDERPASS.has(w.id);}
 function movementLane(r,dir,movement='through'){const n=Math.max(1,dir===1?r.forward:r.backward),tags=(dir===1?r.turnF:r.turnB)||[],tag=i=>tags[tags.length-1-i]||'',matches=t=>t.split(';').some(v=>v===movement||v==='slight_'+movement||v==='merge_to_'+movement);for(let i=0;i<n;i++)if(matches(tag(i)))return i;for(let i=0;i<n;i++)if(!tag(movement==='left'?n-1-i:i)||tag(movement==='left'?n-1-i:i)==='none')return movement==='left'?n-1-i:i;return movement==='left'?n-1:0;}
 function rawRouteLaneOffset(route,p,world){if(!p?.profile)return 0;let best=null,dd=Infinity;for(const r of world.roadCandidates(p.x,p.z,5)){if(r.way!==p.way)continue;const dot=p.tx*r.dx+p.tz*r.dz;if(Math.abs(dot)<.75)continue;const l=clamp((p.x-r.ax)*r.dx+(p.z-r.az)*r.dz,0,r.len),d=(p.x-r.ax-r.dx*l)**2+(p.z-r.az-r.dz*l)**2;if(d<dd){dd=d;best={r,l,dir:dot>=0?1:-1};}}
- if(!best)return laneCenter(p.profile,1,0);const {r,l,dir}=best;if(r.bayProfile&&route.stops?.some(st=>Math.abs(st.s-p.s)<22)){const bay=sampleModule(r.bayProfile,r,l)[dir>0?1:0];if(bay>1.3){const edge=roadO(r,l,dir*r.width/2);return dir*edge-bay/2;}}if((dir===1?r.forward:r.backward)<=1)return dir*roadO(r,l,laneCenter(r,dir,0));if(route.stops?.some(st=>Math.abs(st.s-p.s)<17))return dir*roadO(r,l,laneCenter(r,dir,0));let movement='through',distance=Infinity;
+ if(!best)return laneCenter(p.profile,1,0);const {r,l,dir}=best;if(r.laneLayout&&Number.isInteger(p.lane)&&p.lane>=0&&p.lane<r.lanes)return dir*roadO(r,l,laneCenter(r,dir,laneTravelIndex(r,dir,p.lane)));if(r.bayProfile&&route.stops?.some(st=>Math.abs(st.s-p.s)<22)){const bay=sampleModule(r.bayProfile,r,l)[dir>0?1:0];if(bay>1.3){const edge=roadO(r,l,dir*r.width/2);return dir*edge-bay/2;}}if((dir===1?r.forward:r.backward)<=1)return dir*roadO(r,l,laneCenter(r,dir,0));if(route.stops?.some(st=>Math.abs(st.s-p.s)<17))return dir*roadO(r,l,laneCenter(r,dir,0));let movement='through',distance=Infinity;
  for(let d=5;d<=65&&p.s+d<route.length;d+=5){const q=route.at(p.s+d);if(q.way===p.way)continue;const dot=p.tx*q.tx+p.tz*q.tz,cross=p.tx*q.tz-p.tz*q.tx;if(dot<.86&&Math.abs(cross)>.35){movement=cross>0?'right':'left';distance=d;break;}}
  const a=laneCenter(r,dir,movementLane(r,dir,'through')),b=laneCenter(r,dir,movementLane(r,dir,movement)),u=clamp((65-distance)/28,0,1);return dir*roadO(r,l,a+(b-a)*u*u*(3-2*u));}
 // Cache a distance-domain low-pass lane alignment. Turn geometry stays on its own
@@ -70,7 +70,7 @@ function roadModules(roads,stops=[]){
   // Heal an untagged short interruption in a lane run. Never overwrite explicit turns.
   const groups=[];const signature=q=>[q.r.lanes,q.dir===1?q.r.forward:q.r.backward,q.r.hw].join('/');
   for(const q of c.rows){const sig=signature(q),last=groups.at(-1);if(last?.sig===sig){last.rows.push(q);last.len+=q.r.len;}else groups.push({sig,rows:[q],len:q.r.len});}
-  for(let i=1;i<groups.length-1;i++){const a=groups[i-1],m=groups[i],b=groups[i+1];if(a.sig!==b.sig||m.len>110||a.rows[0].r.lanes<=m.rows[0].r.lanes||m.rows.some(q=>q.r.turnF.some(Boolean)||q.r.turnB.some(Boolean)||q.r.roundabout||q.r.hw!==a.rows[0].r.hw))continue;const src=a.rows[0];for(const q of m.rows){const r=q.r,swap=q.dir!==src.dir;r.lanes=src.r.lanes;r.forward=swap?src.r.backward:src.r.forward;r.backward=swap?src.r.forward:src.r.backward;r.both=src.r.both;r.width=src.r.width;r.laneWidth=src.r.laneWidth;r.moduleHealed=true;}}
+  for(let i=1;i<groups.length-1;i++){const a=groups[i-1],m=groups[i],b=groups[i+1];if(a.sig!==b.sig||m.len>110||a.rows[0].r.lanes<=m.rows[0].r.lanes||m.rows.some(q=>q.r.manual||q.r.turnF.some(Boolean)||q.r.turnB.some(Boolean)||q.r.roundabout||q.r.hw!==a.rows[0].r.hw))continue;const src=a.rows[0];for(const q of m.rows){const r=q.r,swap=q.dir!==src.dir;r.lanes=src.r.lanes;r.forward=swap?src.r.backward:src.r.forward;r.backward=swap?src.r.forward:src.r.backward;r.both=src.r.both;r.width=src.r.width;r.laneWidth=src.r.laneWidth;r.moduleHealed=true;}}
   const runs=[];for(const q of c.rows){q.nom=nominal(q.r,q.dir);const last=runs.at(-1);if(last&&q.nom.every((v,i)=>Math.abs(v-last.nom[i])<.025)){last.rows.push(q);last.end=q.s+q.r.len;}else runs.push({nom:q.nom,rows:[q],start:q.s,end:q.s+q.r.len});Object.defineProperty(q.r,"moduleChain",{value:c,configurable:true});q.r.moduleS=q.s;q.r.moduleDir=q.dir;}
   // Anchor surviving lanes to the opposite edge of the added turn lane.
   for(let i=1;i<runs.length;i++){const a=runs[i-1],b=runs[i],r=b.rows[0].r,q=a.rows.at(-1).r;if(!r.one||!q.one||r.placement||q.placement)continue;const wa=a.nom[1]-a.nom[0],wb=b.nom[1]-b.nom[0];if(Math.abs(wa-wb)<.15)continue;
@@ -91,9 +91,9 @@ function roadModules(roads,stops=[]){
   if(!best||dd>225)continue;const {r,l,side}=best,c=r.moduleChain,center=r.moduleS+(r.moduleDir===1?l:r.len-l),sg=side*r.moduleDir;if(center<25||center>c.length-25||bays.some(b=>b.c===c&&b.sg===sg&&Math.abs(b.center-center)<35))continue;
   // Do not widen through a junction or across an adjacent mapped parallel carriageway.
   const affected=c.rows.filter(q=>q.s+q.r.len>=center-30&&q.s<=center+30);
-  if(affected.some(q=>(q.r.joinA||q.r.joinB)&&Math.abs(q.s-center)<16))continue;
+  if(affected.some(q=>q.r.manual)||affected.some(q=>(q.r.joinA||q.r.joinB)&&Math.abs(q.s-center)<16))continue;
   const bay={c,center,sg,id:st.id};bays.push(bay);
-  const narrow=affected.reduce((a,b)=>a.r.lanes<=b.r.lanes?a:b),stable=nominal(narrow.r,narrow.dir),keepThrough=affected.every(q=>q.r.one&&q.r.hw===r.hw&&!q.r.customWidths);
+  const narrow=affected.reduce((a,b)=>a.r.lanes<=b.r.lanes?a:b),stable=nominal(narrow.r,narrow.dir),keepThrough=affected.every(q=>q.r.one&&q.r.hw===r.hw&&!q.r.customWidths&&!q.r.manual);
   if(keepThrough)for(const q of affected){const a=q.r,N=Math.max(1,Math.ceil(a.len/2)),old=a.moduleProfile,nom=q.dir===1?stable:[-stable[1],-stable[0],-stable[2]];a.moduleProfile=Array.from({length:N+1},(_,j)=>{const s=q.s+(q.dir===1?j/N:1-j/N)*a.len,w=ss((30-Math.abs(s-center))/17),p=sampleModule(old,a,j/N*a.len);return p.map((v,i)=>v+(nom[i]-v)*w);});
    if(q.s<center+13&&q.s+a.len>center-13&&a.lanes!==narrow.r.lanes){a.lanes=narrow.r.lanes;a.width=narrow.r.width;a.laneWidth=narrow.r.laneWidth;a.forward=a.reverse?0:a.lanes;a.backward=a.reverse?a.lanes:0;a.turnF=[];a.turnB=[];a.moduleBayThrough=true;}
   }
@@ -106,9 +106,14 @@ function moduleBounds(r,l){const a=sampleModule(r.moduleProfile,r,l),b=r.bayProf
 function roadPoint(r,l,o){const v=roadO(r,l,o),N=[-r.dz,r.dx];let nx=N[0],nz=N[1];if(r.sockets){for(const e of [0,1]){const n=r.sockets[e].normal;if(!n)continue;const w=1-clamp((e?r.len-l:l)/Math.min(3,r.len/2),0,1);nx+=(n[0]-N[0])*w;nz+=(n[1]-N[1])*w;}}return [r.ax+r.dx*l+nx*v,r.az+r.dz*l+nz*v];}
 
 const NO_LANE_TAPER={left:0,right:0,shift:0};
-function laneTransition(r,l){if(r.moduleProfile){const [a,b]=moduleBounds(r,l);return {left:r.width/2+a,right:r.width/2-b,shift:(a+b)/2};}let trimL=0,trimR=0;const ranges=r.laneTaperRange||[];for(const q of ranges){const u=clamp(((r.wayD||0)+l-q.at)*q.dir/q.span,0,1),f=1-u*u*(3-2*u);trimL=Math.max(trimL,q.trim[0]*f);trimR=Math.max(trimR,q.trim[1]*f);}return trimL||trimR?{left:trimL,right:trimR,shift:(trimL-trimR)/2}:NO_LANE_TAPER;}
-function roadHalf(r,l){if(r.moduleProfile){const [a,b]=moduleBounds(r,l);return (b-a)/2;}let h=r.width/2;if(r.taperA!=null)h=Math.min(h,r.taperA+(h-r.taperA)*clamp(l/Math.min(24,r.len*.7),0,1));if(r.taperB!=null)h=Math.min(h,r.taperB+(h-r.taperB)*clamp((r.len-l)/Math.min(24,r.len*.7),0,1));const t=laneTransition(r,l);return Math.max(h,(r.lanes*(r.minLaneWidth||2.75)+2*ROAD_EDGE)/2)-(t.left+t.right)/2+(r.extraA||0)*Math.max(0,1-l/Math.min(16,r.len))+(r.extraB||0)*Math.max(0,1-(r.len-l)/Math.min(16,r.len));}
-function roadO(r,l,o){if(!r.width)return o;if(r.moduleProfile){const [a,b,d]=sampleModule(r.moduleProfile,r,l),h=r.width/2,divider=!r.one&&r.lanes>1?laneDivider(r,r.backward)+(r.both?r.laneWidth/2:0):0;
+function manualBounds(r,l){if(r.laneLayout)return laneBounds(r.laneLayout,clamp((r.wayD+l)/r.wayLength,0,1));return [-r.width/2,r.width/2]}
+function laneTransition(r,l){if(r.manual){const [a,b]=manualBounds(r,l);return {left:r.width/2+a,right:r.width/2-b,shift:(a+b)/2}}if(r.moduleProfile){const [a,b]=moduleBounds(r,l);return {left:r.width/2+a,right:r.width/2-b,shift:(a+b)/2};}let trimL=0,trimR=0;const ranges=r.laneTaperRange||[];for(const q of ranges){const u=clamp(((r.wayD||0)+l-q.at)*q.dir/q.span,0,1),f=1-u*u*(3-2*u);trimL=Math.max(trimL,q.trim[0]*f);trimR=Math.max(trimR,q.trim[1]*f);}return trimL||trimR?{left:trimL,right:trimR,shift:(trimL-trimR)/2}:NO_LANE_TAPER;}
+function roadHalf(r,l){if(r.manual){const [a,b]=manualBounds(r,l);return (b-a)/2}if(r.moduleProfile){const [a,b]=moduleBounds(r,l);return (b-a)/2;}let h=r.width/2;if(r.taperA!=null)h=Math.min(h,r.taperA+(h-r.taperA)*clamp(l/Math.min(24,r.len*.7),0,1));if(r.taperB!=null)h=Math.min(h,r.taperB+(h-r.taperB)*clamp((r.len-l)/Math.min(24,r.len*.7),0,1));const t=laneTransition(r,l);return Math.max(h,(r.lanes*(r.minLaneWidth||2.75)+2*ROAD_EDGE)/2)-(t.left+t.right)/2+(r.extraA||0)*Math.max(0,1-l/Math.min(16,r.len))+(r.extraB||0)*Math.max(0,1-(r.len-l)/Math.min(16,r.len));}
+function roadO(r,l,o){if(!r.width)return o;if(r.laneLayout){
+ const t=clamp((r.wayD+l)/r.wayLength,0,1),v=r.laneLayout.map(a=>sampleLane(a,t)),[a,b]=manualBounds(r,l),h=r.width/2,anchors=[[-h,a]];
+ for(let i=0;i<v.length;i++){const c=(laneDivider(r,i)+laneDivider(r,i+1))/2;anchors.push([c,v[i][0]]);if(i+1<v.length)anchors.push([laneDivider(r,i+1),clamp((v[i][0]+v[i][1]/2+v[i+1][0]-v[i+1][1]/2)/2,v[i][0],v[i+1][0])]);}
+ anchors.push([h,b]);if(o<=-h)return a+o+h;if(o>=h)return b+o-h;for(let i=1;i<anchors.length;i++)if(o<=anchors[i][0]){const x=anchors[i-1],y=anchors[i];return x[1]+(y[1]-x[1])*(o-x[0])/(y[0]-x[0]);}return o;
+ }if(r.manual)return o;if(r.moduleProfile){const [a,b,d]=sampleModule(r.moduleProfile,r,l),h=r.width/2,divider=!r.one&&r.lanes>1?laneDivider(r,r.backward)+(r.both?r.laneWidth/2:0):0;
  let v;if(o<=-h)v=a+o+h;else if(o>=h)v=b+o-h;else if(!r.one&&r.lanes>1){const edge=o<divider?a:b,sg=o<divider?-1:1,nom=o-divider,full=o<divider?divider+h:h-divider,avail=Math.abs(edge-d),band=Math.min(full,r.laneWidth||3.5);v=d+sg*(Math.abs(nom)<=full-band?Math.min(avail,Math.abs(nom)):Math.min(avail,Math.min(avail,full-band)+(avail-Math.min(avail,full-band))*clamp((Math.abs(nom)-(full-band))/band,0,1)));}
  else {const [na,nb]=r.moduleNominal||[-h,h],dl=a-na,dr=b-nb,base=na+(o+h);const band=Math.min(r.width/2,r.laneWidth||3.5);
  const shift=Math.abs(dl)<Math.abs(dr)?dl:dr;const coreL=clamp(na+band+shift,a,b),coreR=clamp(nb-band+shift,coreL,b),u=(o+h);v=u<band?a+(coreL-a)*u/band:u>r.width-band?coreR+(b-coreR)*(u-(r.width-band))/band:coreL+(coreR-coreL)*(u-band)/Math.max(.001,r.width-2*band);}
@@ -210,8 +215,8 @@ function buildMapWorld(data,scene){
   if(excludedRoadTunnel(w))continue;
   const tags={...w.tags};
   // Keep the auxiliary lane continuous between the two nearby ramp junctions.
-  if(['196217649','261120399'].includes(w.id)){tags.lanes='4';tags['lanes:forward']='2';tags['lanes:backward']='2';}
-  const p=roadProfile(tags,busRouteRoads(data).has(w.id),w.id),bridge=!!w.tags.bridge&&w.tags.bridge!=='no';
+  if(!w.studioEdited&&['196217649','261120399'].includes(w.id)){tags.lanes='4';tags['lanes:forward']='2';tags['lanes:backward']='2';}
+  const p=roadProfile(tags,busRouteRoads(data).has(w.id),w.id),wayLength=wayStations(w).at(-1),layout=w.laneLayout?.length===p.lanes?w.laneLayout:null,bridge=!!w.tags.bridge&&w.tags.bridge!=='no';
   let progress=0;
   for(let i=1;i<w.p.length;i++){
    const a=w.p[i-1],b=w.p[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.1)continue;
@@ -223,10 +228,10 @@ function buildMapWorld(data,scene){
    };
    const height=t=>{const h=height0(t);if(bridge||ROAD_UNDERPASS.has(w.id)||lockedLower.has(na)||lockedLower.has(nb))return h;const q=flatten(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);if(t===0||t===1)return h;return h*(1-q)+bypassH*q;};
    const lift=t=>Math.max(0,height(t)-smoothGround(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t));
-   const n=Math.ceil(length/(ha||hb?8:16)),dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
-   for(let j=0;j<n;j++){
-    const t0=j/n,t1=(j+1)/n, ax=a[0]+(b[0]-a[0])*t0,az=a[1]+(b[1]-a[1])*t0,bx=a[0]+(b[0]-a[0])*t1,bz=a[1]+(b[1]-a[1])*t1;
-    const r={...p,way:w.id,ax,az,bx,bz,dx,dz,len:length/n,joinA:j===0&&(nodeDegree.get(w.n[i-1])||0)>2,joinB:j===n-1&&(nodeDegree.get(w.n[i])||0)>2,idA:j===0?w.n[i-1]:null,idB:j===n-1?w.n[i]:null,reverse:w.tags.oneway==='-1',bridge,underpass:ROAD_UNDERPASS.has(w.id),cutA:(cuts.get(na)||0)*(1-t0)+(cuts.get(nb)||0)*t0,cutB:(cuts.get(na)||0)*(1-t1)+(cuts.get(nb)||0)*t1,raised:bridge||(ha||hb)&&(lift(t0)>.35||lift(t1)>.35),offA:lift(t0),offB:lift(t1),ay:height(t0),by:height(t1),wayD:progress+length*t0};
+   const n=Math.ceil(length/(ha||hb?8:16)),breaks=Array.from({length:n+1},(_,j)=>j/n);if(layout)for(const a of layout)for(const node of a.nodes){const t=(node[0]*wayLength-progress)/length;if(t>1e-6&&t<1-1e-6)breaks.push(t);}breaks.sort((a,b)=>a-b);for(let k=breaks.length-1;k>0;k--)if(breaks[k]-breaks[k-1]<1e-6)breaks.splice(k,1);const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
+   for(let j=0;j<breaks.length-1;j++){
+    const t0=breaks[j],t1=breaks[j+1], ax=a[0]+(b[0]-a[0])*t0,az=a[1]+(b[1]-a[1])*t0,bx=a[0]+(b[0]-a[0])*t1,bz=a[1]+(b[1]-a[1])*t1;
+    const r={...p,way:w.id,manual:!!w.studioEdited||!!layout,laneLayout:layout,wayLength,wayStart:i===1&&j===0,wayEnd:i===w.p.length-1&&j===breaks.length-2,ax,az,bx,bz,dx,dz,len:length*(t1-t0),joinA:j===0&&(nodeDegree.get(w.n[i-1])||0)>2,joinB:j===breaks.length-2&&(nodeDegree.get(w.n[i])||0)>2,idA:j===0?w.n[i-1]:null,idB:j===breaks.length-2?w.n[i]:null,reverse:w.tags.oneway==='-1',bridge,underpass:ROAD_UNDERPASS.has(w.id),cutA:(cuts.get(na)||0)*(1-t0)+(cuts.get(nb)||0)*t0,cutB:(cuts.get(na)||0)*(1-t1)+(cuts.get(nb)||0)*t1,raised:bridge||(ha||hb)&&(lift(t0)>.35||lift(t1)>.35),offA:lift(t0),offB:lift(t1),ay:height(t0),by:height(t1),wayD:progress+length*t0};
     tile(tileIndex((ax+bx)/2),tileIndex((az+bz)/2)).roads.push(r);roads.push(r);
    }progress+=length;
   }
@@ -236,7 +241,7 @@ function buildMapWorld(data,scene){
  const modules=roadModules(roads,stops);
  // At this shared split point, two single-direction arms must occupy opposite halves
  // of the two-way road, rather than both narrowing to the same centreline.
- for(const r of roads){if(!['425729941','875114137'].includes(r.way))continue;const atA=Math.hypot(r.ax-708.67,r.az+3055.74),atB=Math.hypot(r.bx-708.67,r.bz+3055.74);if(Math.min(atA,atB)>28)continue;const original=r.moduleProfile,N=Math.max(1,Math.ceil(r.len/2));r.moduleProfile=Array.from({length:N+1},(_,i)=>{const l=r.len*i/N,d=Math.hypot(r.ax+r.dx*l-708.67,r.az+r.dz*l+3055.74),u=clamp(1-d/24,0,1),delta=(r.reverse?-1:1)*1.75*u*u*(3-2*u);return sampleModule(original,r,l).map(v=>v+delta);});}
+ for(const r of roads){if(r.manual||!['425729941','875114137'].includes(r.way))continue;const atA=Math.hypot(r.ax-708.67,r.az+3055.74),atB=Math.hypot(r.bx-708.67,r.bz+3055.74);if(Math.min(atA,atB)>28)continue;const original=r.moduleProfile,N=Math.max(1,Math.ceil(r.len/2));r.moduleProfile=Array.from({length:N+1},(_,i)=>{const l=r.len*i/N,d=Math.hypot(r.ax+r.dx*l-708.67,r.az+r.dz*l+3055.74),u=clamp(1-d/24,0,1),delta=(r.reverse?-1:1)*1.75*u*u*(3-2*u);return sampleModule(original,r,l).map(v=>v+delta);});}
  const ways=new Map();for(const r of roads){if(!ways.has(r.way))ways.set(r.way,[]);ways.get(r.way).push(r);}for(const rows of ways.values())rows.sort((a,b)=>a.wayD-b.wayD);
  // Shared cross sections for continuous retaining walls. Match physical left/right
  // even when an OSM way reverses its digitisation direction.
@@ -291,7 +296,7 @@ function buildMapWorld(data,scene){
   const flats=area>180&&(['apartments','dormitory','residential'].includes(type)||numeric(raw.tags['building:levels'])>=4), industrial=['industrial','warehouse','retail','commercial','supermarket','garage','garages','service'].includes(type);
   const levels=clamp(Math.round(numeric(raw.tags['building:levels'],flats?4+hsh%4:industrial?1:area<45?1:area>450?2+hsh%3:1+hsh%2)),1,20);
   const h=clamp(numeric(raw.tags.height,levels*(industrial?4.7:2.9)+.5),2.1,70);
-  const b={id:raw.id,pts,cx,cz,area,h,levels,flats,winding,flat:flats||industrial||raw.tags['roof:shape']==='flat',industrial,color:colorTag(raw.tags['building:colour'],palette[hsh%palette.length]),roof:colorTag(raw.tags['roof:colour'],roofs[(hsh>>>5)%roofs.length]),hash:hsh,name:raw.tags.name||'',base:terrain.at(cx,cz),bounds:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]};
+  const b={id:raw.id,studioEdited:raw.studioEdited,pts,cx,cz,area,h,levels,flats,winding,flat:flats||industrial||raw.tags['roof:shape']==='flat',industrial,color:colorTag(raw.tags['building:colour'],palette[hsh%palette.length]),roof:colorTag(raw.tags['roof:colour'],roofs[(hsh>>>5)%roofs.length]),hash:hsh,name:raw.tags.name||'',base:terrain.at(cx,cz),bounds:[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))]};
   buildings.push(b);tile(tileIndex(cx),tileIndex(cz)).buildings.push(b);
  }
  for(const s of stops)tile(tileIndex(s.p[0]),tileIndex(s.p[1])).stops.push(s);
@@ -314,7 +319,7 @@ function buildMapWorld(data,scene){
  }
  // Spatial broad phase, using immutable road segments and padded footprints.
  const roadGrid=new Map(),cellSize=32;
- for(const r of roads){const m=Math.max(roadHalf(r,0),roadHalf(r,r.len),r.width/2)+4;for(let i=Math.floor((Math.min(r.ax,r.bx)-m)/cellSize);i<=Math.floor((Math.max(r.ax,r.bx)+m)/cellSize);i++)for(let j=Math.floor((Math.min(r.az,r.bz)-m)/cellSize);j<=Math.floor((Math.max(r.az,r.bz)+m)/cellSize);j++){const k=i+','+j;if(!roadGrid.has(k))roadGrid.set(k,[]);roadGrid.get(k).push(r);}}
+ for(const r of roads){const m=Math.max(roadHalf(r,0),roadHalf(r,r.len),r.width/2,...(r.laneLayout?r.laneLayout.flatMap(a=>a.nodes.map(n=>Math.abs(n[1])+n[2]/2)):[]))+4;for(let i=Math.floor((Math.min(r.ax,r.bx)-m)/cellSize);i<=Math.floor((Math.max(r.ax,r.bx)+m)/cellSize);i++)for(let j=Math.floor((Math.min(r.az,r.bz)-m)/cellSize);j<=Math.floor((Math.max(r.az,r.bz)+m)/cellSize);j++){const k=i+','+j;if(!roadGrid.has(k))roadGrid.set(k,[]);roadGrid.get(k).push(r);}}
  function roadCandidates(x,z,range=0){if(!range)return roadGrid.get(Math.floor(x/cellSize)+','+Math.floor(z/cellSize))||[];const out=new Set();for(let i=Math.floor((x-range)/cellSize);i<=Math.floor((x+range)/cellSize);i++)for(let j=Math.floor((z-range)/cellSize);j<=Math.floor((z+range)/cellSize);j++)for(const r of roadGrid.get(i+','+j)||[])out.add(r);return out;}
  // Median candidates only where two physically distinct, opposing mapped
  // carriageways run alongside each other. No island is inferred in a shared road.
@@ -345,7 +350,7 @@ function buildMapWorld(data,scene){
  const suppressed=new Set();for(const t of tiles.values()){for(const a of t.buildings){if(suppressed.has(a))continue;for(const q of nearby(a.cx,a.cz,45))for(const b of q.buildings){if(a===b||suppressed.has(b)||a.area>b.area||a.area===b.area&&a.id>b.id||a.area/b.area<.80||Math.hypot(a.cx-b.cx,a.cz-b.cz)>8)continue;
  if(Math.max(a.bounds[0],b.bounds[0])>=Math.min(a.bounds[2],b.bounds[2])||Math.max(a.bounds[1],b.bounds[1])>=Math.min(a.bounds[3],b.bounds[3]))continue;
  const overlaps=(u,v)=>u.pts.filter(([x,z])=>pointInPolygon(x,z,v.pts)||pointMargin({p:v.pts},x,z)<.40).length/u.pts.length;
- if(overlaps(a,b)>=.85&&overlaps(b,a)>=.85){const important=id=>typeof LANDMARKS!=='undefined'&&!!LANDMARKS[id];suppressed.add(important(a.id)&&!important(b.id)?b:a);}}}}
+ if(overlaps(a,b)>=.85&&overlaps(b,a)>=.85){const important=id=>typeof LANDMARKS!=='undefined'&&!!LANDMARKS[id];if(a.studioEdited&&b.studioEdited)continue;suppressed.add(a.studioEdited||!b.studioEdited&&important(a.id)&&!important(b.id)?b:a);}}}}
  if(suppressed.size){for(const t of tiles.values())t.buildings=t.buildings.filter(b=>!suppressed.has(b));for(let i=buildings.length-1;i>=0;i--)if(suppressed.has(buildings[i]))buildings.splice(i,1);}
  for(const b of buildings){b.shop=false;b.special=typeof LANDMARKS!=='undefined'?LANDMARKS[b.id]||null:null;}
  const rawById=new Map(data.buildings.map(b=>[b.id,b.tags]));
@@ -406,18 +411,18 @@ function buildMapWorld(data,scene){
  for(const raw of data.trafficSigns||[]){const tg=raw.tags,kind=tg.highway==='traffic_signals'?'signal':tg.highway==='stop'?'stop':tg.highway==='give_way'?'yield':['priority','endpriority','speed','crosswalk'].includes(tg['studio:sign'])?tg['studio:sign']:null;if(!kind)continue;
   const [x,z]=raw.p,n=nearest(x,z,12);if(!n)continue;const dirTag=tg['traffic_signals:direction']||tg.direction;
   let candidates=ends.get(raw.id)||[];let dirs=dirTag==='forward'?[1]:dirTag==='backward'?[-1]:n.road.one?[n.road.reverse?-1:1]:[1,-1];
-  if(kind!=='signal'&&!dirTag&&!n.road.one){const along=(x-n.road.ax)*n.road.dx+(z-n.road.az)*n.road.dz,wd=n.road.wayD+along;let f=Infinity,b=Infinity;for(const t of nearby(x,z,60))for(const r of t.roads){if(r.way!==n.road.way)continue;for(const [flag,d] of [[r.joinA,r.wayD],[r.joinB,r.wayD+r.len]])if(flag){const q=d-wd;if(q>1.0)f=Math.min(f,q);if(q< -1.0)b=Math.min(b,-q);}}dirs=f<40&&f+4<b?[1]:b<40&&b+4<f?[-1]:[];}
+  if(!raw.studioEdited&&kind!=='signal'&&!dirTag&&!n.road.one){const along=(x-n.road.ax)*n.road.dx+(z-n.road.az)*n.road.dz,wd=n.road.wayD+along;let f=Infinity,b=Infinity;for(const t of nearby(x,z,60))for(const r of t.roads){if(r.way!==n.road.way)continue;for(const [flag,d] of [[r.joinA,r.wayD],[r.joinB,r.wayD+r.len]])if(flag){const q=d-wd;if(q>1.0)f=Math.min(f,q);if(q< -1.0)b=Math.min(b,-q);}}dirs=f<40&&f+4<b?[1]:b<40&&b+4<f?[-1]:[];}
 
   const approaches=kind==='signal'&&!dirTag&&candidates.length>2?candidates.map(([r,side])=>({dir:side==='B'?1:-1,r})):dirs.map(dir=>({dir,r:null}));
   for(const approach of approaches){const dir=approach.dir;let chosen=approach.r||candidates.filter(([r,side])=>(dir===1?side==='B':side==='A')&&(!r.one||dir===(r.reverse?-1:1))).sort((a,b)=>roadRank(b[0])-roadRank(a[0]))[0]?.[0]||n.road;if(chosen.one&&dir!==(chosen.reverse?-1:1))continue;
    const along=clamp((x-chosen.ax)*chosen.dx+(z-chosen.az)*chosen.dz,0,chosen.len),fx=chosen.dx*dir,fz=chosen.dz*dir;
    // For signals mapped at the actual crossing, shift the stop line back onto its approach.
    const setback=(dir===1?chosen.joinB&&along>chosen.len-2:chosen.joinA&&along<2)?Math.min(5,chosen.width*.6):.8;
-   const xx=x-fx*setback,zz=z-fz*setback,side=chosen.width/2+.63;
+   const xx=(raw.studioEdited?n.x:x)-fx*setback,zz=(raw.studioEdited?n.z:z)-fz*setback,side=chosen.width/2+.63;
    const c={id:raw.id+':'+dir+':'+chosen.way,kind,x:xx,z:zz,fx,fz,dir,road:chosen,signX:null,signZ:null,width:chosen.width,axis:0,group:null,laneTags:kind==='speed'?[tg.maxspeed||'50']:undefined};
    // A post must clear the union of ALL road surfaces at this elevation, not only its own road.
    for(const setback0 of [0,2,4,7,10,14,18,24]){for(const extra of [0,.45,1.1,2.1,3.8,5.5]){const px=xx-fx*setback0-fz*(side+extra),pz=zz-fz*setback0+fx*(side+extra);if(drivableAt(px,pz,roadY(chosen,along)+.27)<-.28&&!nearby(px,pz,30).some(t=>t.buildings.some(b=>pointInPolygon(px,pz,b.pts)))){c.signX=px;c.signZ=pz;break;}}if(c.signX!==null)break;}
-   if(c.signX===null&&kind!=='signal')continue;
+   if(raw.studioEdited&&dirTag&&drivableAt(x,z,roadY(chosen,along)+.27)<-.28){c.signX=x;c.signZ=z;}if(c.signX===null&&kind!=='signal')continue;
    if(kind==='signal'){let g=signalGroups.find(g=>tg['studio:group']?g.manual===tg['studio:group']:!g.manual&&Math.hypot(g.x-x,g.z-z)<48);if(!g){g={x,z,fx,fz,id:raw.id,manual:tg['studio:group']||'',rank:roadRank(chosen)};signalGroups.push(g);}else if(roadRank(chosen)>g.rank){g.fx=fx;g.fz=fz;g.rank=roadRank(chosen);}c.group=g;c.manualAxis=tg['studio:phase']==='0'?0:tg['studio:phase']==='1'?1:null;}
    if(!controls.some(a=>a.kind===kind&&Math.hypot(a.x-xx,a.z-zz)<2&&a.fx*fx+a.fz*fz>.94)){controls.push(c);tile(tileIndex(xx),tileIndex(zz)).controls.push(c);}
   }
@@ -530,9 +535,9 @@ function buildMapWorld(data,scene){
  for(const st of candidates){const id=stopId(st),centered=st.tags.public_transport==='stop_position',anchor=pairs.get(id);
    if(centered&&pairedStops.has(id))continue;
    if(st.tags.bus==='no'&&!anchor)continue;
-   const n=anchor?anchorRoad(anchor,st):nearest(...st.p,38);if(!n)continue;const r=n.road;
+   const n=anchor&&!st.studioEdited?anchorRoad(anchor,st):nearest(...st.p,38);if(!n)continue;const r=n.road;
    const offset=(st.p[0]-n.x)*n.rx+(st.p[1]-n.z)*n.rz,side=Math.abs(offset)>.15?Math.sign(offset):r.reverse?-1:1;
-   const half=Math.abs(roadO(r,n.u*r.len,side*r.width/2)),o=side*(half+1.25),x=n.x+n.rx*o,z=n.z+n.rz*o,name=anchor?.tags.name||st.tags.name,norm=stopKey(name);
+   const half=Math.abs(roadO(r,n.u*r.len,side*r.width/2)),o=side*(half+1.25),x=st.studioEdited&&Math.abs(offset)>half-.4?st.p[0]:n.x+n.rx*o,z=st.studioEdited&&Math.abs(offset)>half-.4?st.p[1]:n.z+n.rz*o,name=anchor?.tags.name||st.tags.name,norm=stopKey(name);
    if(used.some(v=>v.norm===norm&&Math.hypot(v.x-x,v.z-z)<9))continue;
    // An unmatched stop_position beside a same-name platform represents the same physical stop.
    if(centered&&used.some(v=>v.norm===norm&&Math.hypot(v.x-st.p[0],v.z-st.p[1])<20))continue;
@@ -662,8 +667,8 @@ function buildMapWorld(data,scene){
  }
  function curbFace(buf,r,a,b,o){if(b-a<.08)return;const p=(l,h)=>{const off=roadO(r,l,o),[x,z]=roadPoint(r,l,o);return [x,surfaceBase(r,l,off)+h,z];};const others=nearby((r.ax+r.bx)/2,(r.az+r.bz)/2,r.len/2+45).flatMap(t=>t.roads).filter(t=>t!==r);for(let l=a;l<b;l+=1){const m=(l+Math.min(l+1,b))/2,q=p(m,.28);if(parkingAt(q[0]+Math.sign(o)*(-r.dz)*.12,q[2]+Math.sign(o)*r.dx*.12)||filletAt(q[0]+Math.sign(o)*(-r.dz)*.12,q[2]+Math.sign(o)*r.dx*.12)||others.some(t=>{const u=clamp((q[0]-t.ax)*t.dx+(q[2]-t.az)*t.dz,0,t.len);return Math.hypot(q[0]-t.ax-u*t.dx,q[2]-t.az-u*t.dz)<roadHalf(t,u)+.03&&Math.abs(q[1]-roadY(t,u)-.27)<1.2;}))continue;const e=Math.min(l+1,b);buf.quad(p(l,.27),p(e,.27),p(e,.42),p(l,.42),0xa7a59c);}}
  function disk(buf,x,z,rad,y,c,bridgeY=null){const p=(xx,zz)=>[xx,(typeof bridgeY==='function'?bridgeY(xx,zz):bridgeY??terrain.at(xx,zz))+y,zz];for(let j=0;j<24;j++){const a=j*Math.PI/12,b=(j+1)*Math.PI/12;buf.tri(p(x,z),p(x+rad*Math.cos(a),z+rad*Math.sin(a)),p(x+rad*Math.cos(b),z+rad*Math.sin(b)),c);}}
- function roadArrow(buf,r,l,o,dir,type){const p=(a,b)=>{const u=clamp(l+a*dir,0,r.len),off=roadO(r,u,o+b*dir),x=r.ax+r.dx*u-r.dz*off,z=r.az+r.dz*u+r.dx*off;return [x,surfaceBase(r,u,off)+.34,z];};const line=(a,b,c,d,w=.11)=>{let dx=c-a,dz=d-b,ln=Math.hypot(dx,dz),u=-dz/ln*w,v=dx/ln*w;buf.quad(p(a+u,b+v),p(c+u,d+v),p(c-u,d-v),p(a-u,b-v),0xefeee4);};line(-1.3,0,.15,0);if(type.includes('through')||!/(left|right)/.test(type)){line(.15,0,1.22,0);buf.tri(p(1.48,0),p(.85,-.35),p(.85,.35),0xefeee4);}
- for(const sign of [-1,1])if(type.includes(sign<0?'left':'right')){line(.05,0,.57,sign*.55);buf.tri(p(.64,sign*.9),p(.22,sign*.45),p(.93,sign*.45),0xefeee4);}}
+ function roadArrow(buf,r,l,o,dir,type,size=1){const p=(a,b)=>{const d=r.wayD+l+a*dir*size,rr=r.laneLayout?(ways.get(r.way)?.find(q=>d>=q.wayD-1e-6&&d<=q.wayD+q.len+1e-6)||r):r,u=clamp(d-rr.wayD,0,rr.len),off=roadO(rr,u,o+b*dir*size),x=rr.ax+rr.dx*u-rr.dz*off,z=rr.az+rr.dz*u+rr.dx*off;return [x,surfaceBase(rr,u,off)+.34,z];};const line=(a,b,c,d,w=.11)=>{let dx=c-a,dz=d-b,ln=Math.hypot(dx,dz),u=-dz/ln*w,v=dx/ln*w;buf.quad(p(a+u,b+v),p(c+u,d+v),p(c-u,d-v),p(a-u,b-v),0xefeee4);};line(-1.3,0,.15,0);if(type.includes('through')||!/(left|right|reverse)/.test(type)){line(.15,0,1.22,0);buf.tri(p(1.48,0),p(.85,-.35),p(.85,.35),0xefeee4);}
+ for(const sign of [-1,1])if(type.includes(sign<0?'left':'right')){line(.05,0,.57,sign*.55);buf.tri(p(.64,sign*.9),p(.22,sign*.45),p(.93,sign*.45),0xefeee4);}if(type.includes('reverse')){line(.05,0,.85,0);line(.85,0,.85,-.65);line(.85,-.65,-.35,-.65);buf.tri(p(-.7,-.65),p(-.05,-.98),p(-.05,-.32),0xefeee4);}}
  function roadColor(r){if(r.way==='40522144'||r.way==='1018507043')return 0xa9aaa3;return ['unpaved','gravel','ground','dirt','fine_gravel'].includes(r.surface)?0xa49b82:0x656964;}
  let figureGeometry=null,figureMaterial=null;
  function waitingPeople(g,t,detail){
@@ -769,12 +774,13 @@ function buildMapWorld(data,scene){
     for(const k of [-1,1]){const A=p(r,k,roadHalf(r,l)+.24,y+.255),B=p(other,k*inverse,roadHalf(other,j)+.24,y+.255),C=[A[0],y-.64,A[2]],D=[B[0],y-.64,B[2]];db.quad(A,B,D,C,0x9ca49d);db.tri([x,y-.64,z],C,D,0x999e96);}
    }}
    if(r.bridge){for(const off of [-half-.24,half+.24]){segQuad(rb,r,0,r.len,off-.22,off+.22,.31,0xb0b1a6);const p=(l,h)=>{const [x,z]=roadPoint(r,l,off);return [x,roadY(r,l)+h,z];};db.quad(p(0,.27),p(r.len,.27),p(r.len,.65),p(0,.65),0xa2a6a0);db.quad(p(0,1.14),p(r.len,1.14),p(r.len,1.23),p(0,1.23),0x75837d);if(detail)for(let l=0;l<r.len;l+=2.5)db.quad(p(l,.61),p(Math.min(l+.065,r.len),.61),p(Math.min(l+.065,r.len),1.2),p(l,1.2),0x75837d);}}
+   if(r.laneLayout){for(let i=0;i<r.laneLayout.length;i++){const a=r.laneLayout[i],dir=laneDirection(r,i);if(!dir)continue;for(const m of a.arrows||[]){const l=m.s*r.wayLength-r.wayD;if(l>=0&&l<r.len&&sampleLane(a,m.s)[1]>1.5)roadArrow(rb,r,l,laneCenter(r,dir,laneTravelIndex(r,dir,i)),dir,m.type,m.size);}}}
    if(r.len<3||['track','service','pedestrian','living_street'].includes(r.hw))continue;
    if(MAJOR.has(r.hw)){for(const sign of [-1,1]){const e=sign*(half-.13);if(!r.bayProfile)clippedStrip(rb,r,start,end,e-.04,e+.04,.30,0xe8e9df,true);else for(let l=start;l<end;l+=2){const m=Math.min(end,l+2),bay=sampleModule(r.bayProfile,r,(l+m)/2)[sign>0?1:0];if(bay>.35){const e=sign*half;segQuad(rb,r,l,m,e,e+sign*.08,.32,0xe8e9df);if(bay>1&&Math.floor((r.wayD+l)/3)%2===0)segQuad(rb,r,l,m,sign*(half-.34),sign*(half-.26),.32,0xe8e9df);}else clippedStrip(rb,r,l,m,e-.04,e+.04,.30,0xe8e9df,true);}}}
    for(let lane=1;lane<r.lanes;lane++){const off=laneDivider(r,lane),opposing=!r.one&&(lane===r.backward||r.both&&lane===r.backward+1);
-    const style=r.markings?.[lane-1];if(style==='none')continue;if(style==='solid'){clippedStrip(rb,r,start,end,off-.045,off+.045,.31,0xeff0e5,true);continue;}let gap=opposing?8:6,dash=opposing?3.5:2.1,phase=((r.moduleDir===-1?-(r.moduleS+r.len)-dash:r.moduleS??r.wayD)%gap+gap)%gap;for(let d=-phase;d<end;d+=gap){const a=Math.max(start,d),b=Math.min(end,d+dash),mid=(a+b)/2,offset=roadO(r,mid,off),left=roadO(r,mid,-half),right=roadO(r,mid,half);if(Math.min(offset-left,right-offset)<.12)continue;clippedStrip(rb,r,a,b,off-.045,off+.045,.31,0xeff0e5,true);}
+    const style=r.markings?.[lane-1];if(r.laneLayout){const a=r.laneLayout[lane-1],b=r.laneLayout[lane],t=(r.wayD+r.len/2)/r.wayLength;if(sampleLane(a,t)[1]<.08||sampleLane(b,t)[1]<.08)continue;}if(style==='none')continue;if(style==='solid'){clippedStrip(rb,r,start,end,off-.045,off+.045,.31,0xeff0e5,true);continue;}let gap=opposing?8:6,dash=opposing?3.5:2.1,phase=((r.moduleDir===-1?-(r.moduleS+r.len)-dash:r.moduleS??r.wayD)%gap+gap)%gap;for(let d=-phase;d<end;d+=gap){const a=Math.max(start,d),b=Math.min(end,d+dash),mid=(a+b)/2,offset=roadO(r,mid,off),left=roadO(r,mid,-half),right=roadO(r,mid,half);if(Math.min(offset-left,right-offset)<.12)continue;clippedStrip(rb,r,a,b,off-.045,off+.045,.31,0xeff0e5,true);}
    }
-   if(detail&&r.len>8){for(const dir of [1,-1]){const n=dir===1?r.forward:r.backward,turns=dir===1?r.turnF:r.turnB;if(r.one&&dir===(r.reverse?1:-1)||!turns.some(Boolean))continue;for(let l=13-(r.wayD%24);l<r.len-4;l+=24){if(l<start+3||l>end-3||roadHalf(r,l)<half-.5)continue;for(let i=0;i<Math.min(n,turns.length);i++){const type=turns[turns.length-1-i];if(!type||type==='none')continue;roadArrow(rb,r,l,laneCenter(r,dir,i),dir,type);}}}
+   if(detail&&r.len>8){for(const dir of [1,-1]){const n=dir===1?r.forward:r.backward,turns=dir===1?r.turnF:r.turnB;if(r.one&&dir===(r.reverse?1:-1)||!turns.some(Boolean))continue;for(let l=13-(r.wayD%24);l<r.len-4;l+=24){if(l<start+3||l>end-3||roadHalf(r,l)<half-.5)continue;for(let i=0;i<Math.min(n,turns.length);i++){const type=turns[turns.length-1-i];if(r.laneLayout?.[lanePhysicalIndex(r,dir,i)]?.arrows!==undefined)continue;if(!type||type==='none')continue;roadArrow(rb,r,l,laneCenter(r,dir,i),dir,type);}}}
     if((hash(r.way)+Math.floor(r.wayD/70))%4===0&&!r.raised){const l=r.len*.43,o=laneCenter(r,1)*.75,x=r.ax+r.dx*l-r.dz*o,z=r.az+r.dz*l+r.dx*o;disk(rb,x,z,.36,.318,0x41494a,surfaceBase(r,l,o));disk(rb,x,z,.27,.325,0x626968,surfaceBase(r,l,o));for(let k=-.14;k<=.14;k+=.14)segQuad(rb,r,l-.18,l+.18,o+k-.018,o+k+.018,.331,0x42494a);}}
 
   }
