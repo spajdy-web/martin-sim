@@ -1,8 +1,17 @@
-import * as THREE from '../vendor/three.module.js?v=0.10.024';
-import * as simulation from '../src/engine/simulation.mjs?v=0.10.024';
-import * as ProjectAPI from '../shared/project.js?v=0.10.024';
-import {loadGLB} from '../shared/glb.js?v=0.10.024';
-const root=ProjectAPI.ROOT,VERSION='0.10.024';
+import * as THREE from '../vendor/three.module.js?v=0.10.025';
+import * as simulation from '../src/engine/simulation.mjs?v=0.10.025';
+import * as ProjectAPI from '../shared/project.js?v=0.10.025';
+import {loadGLB} from '../shared/glb.js?v=0.10.025';
+import {readVehiclePackage} from '../shared/vehicle-package.js?v=0.10.025';
+async function models25(project){
+ if(project.sorPackage)try{
+  const {meta,pairs}=await readVehiclePackage(await ProjectAPI.getAsset(project.sorPackage));
+  globalThis.SOR_PROFILE25=meta.mirrors;
+  return pairs;
+ }catch(e){console.warn('Používam vstavaný SOR R2. Balík sa nenačítal.',e)}
+ return Promise.all(['sor','sor_mid','sor_far','sor_low'].map(async k=>[k,new Uint8Array(await get('assets/vehicles/'+k+'.glb','arrayBuffer'))]));
+}
+const root=ProjectAPI.ROOT,VERSION='0.10.025';
 const releaseURL=path=>ProjectAPI.releaseURL(path);
 async function get(path,kind='json'){const res=await fetch(releaseURL(path));if(!res.ok)throw Error('Chýba '+path);return await res[kind]()}
 async function script(path,manifest){
@@ -21,7 +30,7 @@ try{
  const order=manifest.order;if(!Array.isArray(order)||order.at(-1)!=='src/engine/game.js')throw Error('Neplatné poradie modulov.');
  await window.MartinLoading.stage(.20,'Mapa a výškové dáta načítané');
  const [modelPairs,audioPairs,imported]=await Promise.all([
-  Promise.all(['sor','sor_mid'].map(async k=>[k,new Uint8Array(await get('assets/vehicles/'+k+'.glb','arrayBuffer'))])),
+  models25(project),
   Promise.all(['urbanway','ikarus','buzzer','request','horn'].map(async k=>[k,{url:releaseURL('assets/sounds/'+k+'.wav').href,bytes:await get('assets/sounds/'+k+'.wav','arrayBuffer')}])),
   Promise.all(project.assets.filter(a=>project.placements.some(p=>p.asset===a.id)||Object.values(project.fleet).some(f=>f.testAsset===a.id)).map(async a=>{try{return [a.id,await loadGLB(await ProjectAPI.getAsset(a))]}catch(e){console.warn('Importovaný model sa nenačítal',a.name,e);return null}}))
  ]);

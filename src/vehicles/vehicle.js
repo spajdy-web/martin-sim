@@ -536,7 +536,7 @@ function buildPlayerLights(scene){
    beam.position.set(x,alt,z);const ahead=mode===3?48:22;beam.target.position.set(x+fx*ahead,alt+(s.grade||0)*ahead-(mode===3?.45:2.1),z+fz*ahead);
   }
   volume.visible=!!(effects&&enabled&&playing&&mode>=2);if(volume.visible){const beam=lights[0].beam,dir=beam.target.position.clone().sub(beam.position).normalize(),len=mode===3?36:24;volume.position.copy(beam.position).addScaledVector(dir,len/2);volume.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),dir);volume.scale.set(1,len/24,1);volumeMat.uniforms.strength.value=(mode===3?.23:.17)*(1-daylight*.74)*(cockpit?.70:1);}
-  for(const h of halos){const longitudinal=h.front?cfg.front+.18:-cfg.rear-.15;h.g.position.set(s.x+fx*longitudinal+rx*h.side*.89,ground+.85+(s.grade||0)*longitudinal,s.z+fz*longitudinal+rz*h.side*.89);if(cfg.historical&&bus.optics18){
+  for(const h of halos){const longitudinal=h.front?cfg.front+.18:-cfg.rear-.15;h.g.position.set(s.x+fx*longitudinal+rx*h.side*.89,ground+.85+(s.grade||0)*longitudinal,s.z+fz*longitudinal+rz*h.side*.89);if(s.vehicleId==='sor'){h.g.position.set(h.side*(h.front?1.02:1.063),h.front?.69:.96,h.front?-8.52:3.34);bus.localToWorld(h.g.position)}else if(cfg.historical&&bus.optics18){
     const part=h.front?bus.optics18.front:bus.optics18.back;
     if(part){const ik=cfg.articulated;
      h.g.position.set(-h.side*(ik?(h.front?.86:s.pedal< -5?.835:.97):.86),ik?(h.front?.86:.83):.85,(h.front?1:-1)*(ik?8.26:5.59));

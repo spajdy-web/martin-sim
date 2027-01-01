@@ -1,4 +1,4 @@
-import {getProject,saveProject,readMap,applyEdits,exportProject,uid} from '../shared/project.js?v=0.10.024';
+import {getProject,saveProject,readMap,applyEdits,exportProject,uid} from '../shared/project.js?v=0.10.025';
 const $=id=>document.getElementById(id),can=$('map'),ctx=can.getContext('2d'),status=$('status'),inspector=$('editor');
 let project,map,center=[-350,-400],scale=.12,w=1,h=1,selected=null,task=null,drag=null,dirty=false,vertex=0;
 const fmt=n=>Number(n).toFixed(1),pos=p=>[(p[0]-center[0])*scale+w/2,(p[1]-center[1])*scale+h/2],world=(x,y)=>[(x-w/2)/scale+center[0],(y-h/2)/scale+center[1]];

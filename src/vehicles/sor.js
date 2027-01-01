@@ -21,61 +21,77 @@ function readSORAsset(key){
  const env=sorReflection();
  const mats=g.materials.map(m=>{const p=m.pbrMetallicRoughness||{},c=p.baseColorFactor||[1,1,1,1],e=m.emissiveFactor||[0,0,0];return new THREE.MeshStandardMaterial({name:m.name,envMap:env,envMapIntensity:.65,color:new THREE.Color(c[0],c[1],c[2]),map:p.baseColorTexture?textures[p.baseColorTexture.index]:null,emissiveMap:m.emissiveTexture?textures[m.emissiveTexture.index]:null,metalness:p.metallicFactor??0,roughness:p.roughnessFactor??1,opacity:c[3],transparent:m.alphaMode==='BLEND'||c[3]<1,depthWrite:c[3]>=1,side:m.doubleSided?THREE.DoubleSide:THREE.FrontSide,emissive:new THREE.Color(...e)});});
  const models=g.meshes.map(m=>m.primitives.map(p=>{const geo=new THREE.BufferGeometry();for(const [k,v] of Object.entries(p.attributes)){const a={POSITION:'position',NORMAL:'normal',TEXCOORD_0:'uv',COLOR_0:'color'}[k];if(a)geo.setAttribute(a,accessor(v));}if(p.indices!==undefined)geo.setIndex(accessor(p.indices));if(!geo.attributes.normal)geo.computeVertexNormals();geo.computeBoundingSphere();return {geo,mat:mats[p.material]};}));
- const asset={g,models};sorAssets.set(key,asset);return asset;
+ const asset={g,models,accessor};sorAssets.set(key,asset);return asset;
 }
-// Remove only connected mirror islands from the player's packed static meshes.
-function stripSOR18(geo){
- const pos=geo.attributes.position,idx=geo.index?.array||Array.from({length:pos.count},(_,i)=>i);
- const parent=Int32Array.from({length:pos.count},(_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
- for(let i=0;i<idx.length;i+=3){let a=find(idx[i]);parent[find(idx[i+1])]=a;parent[find(idx[i+2])]=a}
- const bad=new Set();
- for(let i=0;i<pos.count;i++)if(Math.abs(pos.getX(i))>1.28&&pos.getY(i)>1.9&&pos.getZ(i)<-5)bad.add(find(i));
- const result=geo.clone();result.setIndex(Array.from(idx).filter(i=>!bad.has(find(i))));return result;
-}
+// The R2 chassis is already based at the rear axle, unlike the old centred mesh.
 function makeSOR(lod=0,player=false){
- const {g,models}=readSORAsset(lod&&SOR_MODEL_DATA.sor_mid?'sor_mid':'sor'),bus=new THREE.Group(),model=new THREE.Group(),signs=[],lamps=[],doorPivots=[],wheels=[];
- model.position.z=-2.60;bus.add(model);
+ const level=player?0:Math.min(3,Math.max(1,lod)),key=['sor','sor_mid','sor_far','sor_low'][level];
+ const {g,models,accessor}=readSORAsset(key),bus=new THREE.Group(),signs=[],lamps=new Map(),wheels=[],tracks=[],inside=[];
+ bus.name='SOR NSG 12 · DPMM · LOD '+level;
  const nodes=g.nodes.map(n=>{
   const o=new THREE.Group();o.name=n.name||'';
-  if(n.matrix){o.matrix.fromArray(n.matrix);o.matrix.decompose(o.position,o.quaternion,o.scale);}else{if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);}
-  if(n.mesh!==undefined)for(const p of models[n.mesh]){
-   let mat=p.mat;
-   if(/destination pixel matrix/.test(mat.name)){const c=textCanvas(768,148,'MHD',{size:64,bg:'#111c17',color:'#f5e8a8'}),tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;mat=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide});signs.push({c,tex,rear:/Rear/.test(p.mat.name)});}
-   else if(/Headlamp optical unit|Tail lamp optical unit|Side amber marker/.test(o.name)){mat=mat.clone();lamps.push({mat,base:mat.color.clone(),baseEmissive:mat.emissive.clone(),name:o.name,kind:/reverse|white|clear/i.test(mat.name)&&o.name.startsWith('Tail')?'reverse':/amber/i.test(mat.name)||o.name.startsWith('Side')?'indicator':o.name.startsWith('Headlamp')?'head':'brake',side:(o.position.x||((p.geo.boundingBox||(()=>{p.geo.computeBoundingBox();return p.geo.boundingBox;})()).min.x+(p.geo.boundingBox.max.x))*.5)<0?-1:1});}
-   if(player&&mat.transparent&&/glass|glazing/i.test(mat.name)){mat=mat.clone();mat.opacity=Math.min(mat.opacity,.17);mat.depthWrite=false;}
-   const clean=player&&/^Static (Satin aluminium|Black painted mask)$/.test(o.name);
-   o.add(new THREE.Mesh(clean?stripSOR18(p.geo):p.geo,mat));
+  if(n.translation)o.position.fromArray(n.translation);if(n.rotation)o.quaternion.fromArray(n.rotation);if(n.scale)o.scale.fromArray(n.scale);
+  if(n.mesh!==undefined)for(const {geo,mat} of models[n.mesh]){
+   let m=mat;
+   if(['Destination','Rear LED','Side LED','Vesna'].includes(mat.name)){
+    const c=document.createElement('canvas');c.width=mat.name==='Rear LED'?192:768;c.height=128;
+    const tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;
+    m=new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide});
+    signs.push({c,tex,m,kind:mat.name});
+   }else if(['main','low','brake','tail','left','right','salon','side'].includes(mat.name)){
+    if(!lamps.has(mat.name))lamps.set(mat.name,mat.clone());m=lamps.get(mat.name);
+   }else if(player&&['Polymer','Lining','Vinyl','Textile'].includes(mat.name)){
+    m=mat.clone();inside.push(m);
+   }
+   o.add(new THREE.Mesh(geo,m));
   }
-  if(/^Door_\d+_(front|rear)$/.test(o.name))doorPivots.push({o,i:+o.name.split('_')[1]-1,dir:o.name.endsWith('front')?-1:1,base:o.quaternion.clone(),origin:o.position.clone(),progress:0});
-  if(/^Wheel_[12]_[LR]$/.test(o.name))wheels.push({o,base:o.quaternion.clone(),front:o.name.startsWith('Wheel_1')});
   return o;
  });
- g.nodes.forEach((n,i)=>{for(const c of n.children||[])nodes[i].add(nodes[c]);});for(const n of g.scenes[g.scene||0].nodes)model.add(nodes[n]);
- // Tiny reverse strips on the rear bumper and white entrance lamps, extra geometry
- // independent of the baked optical lenses.
- const reverseMat=flat(0x9ca6a6),doorLampMats=[],frontBlinkMats=[];
- for(const side of [-1,1]){const m=material(0x80552d,{emissive:0});roundBox(bus,.18,.044,.025,side*1.04,1.19,-8.32,m,.013);frontBlinkMats.push({m,side});}
- for(const x of [-.65,.65])roundBox(bus,.16,.085,.025,x,.78,3.38,reverseMat,.02);
- for(const z of [-7.3,-2.36,1.8]){const m=flat(0x78827f);meshBox(bus,.028,.045,.36,1.305,2.77,z,m);doorLampMats.push(m);}
- let phase=0,last='';const spin=new THREE.Quaternion(),turn=new THREE.Quaternion(),axisX=new THREE.Vector3(1,0,0),axisY=new THREE.Vector3(0,1,0);
- function update(s,dt,destination){
-  bus.position.set(s.x,s.y||0,s.z);bus.rotation.set(Math.atan(s.grade||0),-s.yaw,Math.atan(s.roll||0),'YXZ');
-  phase=(phase-s.speed*dt/.515)%(Math.PI*2);spin.setFromAxisAngle(axisX,phase);
-  for(const w of wheels){turn.setFromAxisAngle(axisY,w.front?-(s.steer||0)*Math.PI/180:0);w.o.quaternion.copy(turn).multiply(spin).multiply(w.base);}
-  for(const d of doorPivots){d.progress=approach(d.progress,s.doors[d.i]?1:0,dt*2);const angle=d.progress*Math.PI/2;turn.setFromAxisAngle(axisY,-d.dir*angle);d.o.quaternion.copy(turn).multiply(d.base);d.o.position.copy(d.origin);d.o.position.x-=.655*Math.sin(angle);}
-  reverseMat.color.setHex(s.battery&&s.gear===-1?0xfff8df:0x9ca6a6);doorLampMats.forEach((m,i)=>m.color.setHex(s.battery&&s.doors[i]?0xffe6bc:0x78827f));
-  const flash=Math.floor(performance.now()/400)%2===0;
-  for(const {m,side} of frontBlinkMats){const on=flash&&(s.indicator===side||s.indicator===3);m.color.setHex(on?0xffbe38:0x80552d);m.emissive.setHex(on?0xffa525:0);m.emissiveIntensity=on?1.4:0;}
-  for(const l of lamps){l.mat.color.copy(l.base);l.mat.emissive.copy(l.baseEmissive);l.mat.emissiveIntensity=1;
-   const brake=s.pedal<-.1||s.retarderActual>5&&Math.abs(s.speed)>.5,mode=s.lightMode??(s.lights?2:0);
-   let col=0,power=0;if(l.kind==='head'&&mode){col=0xfff8df;power=mode>=2?1.6:.3;}
-   else if(l.kind==='brake'&&(brake||mode)){col=0xff3328;power=brake?1.6:.35;}
-   else if(l.kind==='reverse'&&s.gear===-1&&s.battery){col=0xfff5e6;power=1.6;}
-   else if(l.kind==='indicator'&&flash&&(s.indicator===3||s.indicator===l.side)){col=0xffbf22;power=1.4;}
-   if(!col&&l.name.startsWith('Side')&&mode){col=0xffa634;power=.25;}
-   if(col){l.mat.color.setHex(col);l.mat.emissive.setHex(col);l.mat.emissiveIntensity=power;}
+ g.nodes.forEach((n,i)=>{for(const child of n.children||[])nodes[i].add(nodes[child])});
+ for(const i of g.scenes[g.scene||0].nodes)bus.add(nodes[i]);
+ for(const o of nodes)if(o.name.startsWith('Axle '))wheels.push({pivot:o,w:o.getObjectByName('Rotation'),front:o.name.startsWith('Axle 0')});
+ // Use the two coupled tracks from each exported door clip, including its guided travel.
+ for(const clip of g.animations||[]){
+  if(!/^D[123]$/.test(clip.name))continue;
+  for(const ch of clip.channels){
+   const a=clip.samplers[ch.sampler],attr=accessor(a.output);
+   tracks.push({index:+clip.name[1]-1,obj:nodes[ch.target.node],rotation:ch.target.path==='rotation',attr});
   }
-  if(destination!==last){last=destination;for(const {c,tex,rear} of signs){const ctx=c.getContext('2d');ctx.fillStyle='#111c17';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#f5e8a8';ctx.font='bold 72px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(rear?destination.split(' ')[0]:destination,c.width/2,c.height/2,c.width-16);tex.needsUpdate=true;}}
  }
- return {bus,update};
+ const pos=[0,0,0],v=new THREE.Vector3(),q=new THREE.Quaternion();
+ function animate(i,t){
+  for(const h of tracks)if(h.index===i){
+   const f=t*(h.attr.count-1),j=Math.min(h.attr.count-2,Math.floor(f));
+   if(h.rotation)h.obj.quaternion.fromBufferAttribute(h.attr,j).slerp(q.fromBufferAttribute(h.attr,j+1),f-j);
+   else h.obj.position.fromBufferAttribute(h.attr,j).lerp(v.fromBufferAttribute(h.attr,j+1),f-j);
+  }
+ }
+ const reverse=flat(0x858889),entry=[];
+ if(level<=1){
+  for(let side of [-1,1])meshBox(bus,.138,.04,.031,.58*side,.752,3.376,reverse);
+  for(const z of [-7.45,-2.36,1.8]){const m=flat(0x434844);entry.push(m);meshBox(bus,.05,.016,.43,1.185,2.437,z,m)}
+ }
+ let phase=0,last=null;
+ function update(s,dt,destination='MHD'){
+  bus.position.set(s.x,s.y||0,s.z);bus.rotation.set(Math.atan(s.grade||0),-s.yaw,Math.atan(s.roll||0),'YXZ');
+  phase=(phase-(s.speed||0)*dt/.47825)%(2*Math.PI);
+  for(const a of wheels){if(a.front)a.pivot.rotation.y=-(s.steer||0)*Math.PI/180;a.w.rotation.x=phase}
+  for(let i=0;i<3;i++){let p=approach(pos[i],s.doors?.[i]?1:0,dt*.86);if(pos[i]!==p){animate(i,p);pos[i]=p}}
+  const mode=s.battery?(s.lightMode??(s.lights?2:0)):0,brake=s.pedal<-.1||(s.retarderActual>5&&Math.abs(s.speed)>.5),flash=s.battery&&Math.floor(performance.now()/400)%2===0;
+  const room=s.battery&&s.interiorLights,on={low:mode>=2,main:mode===3,side:mode,tail:mode,brake,left:flash&&(s.indicator===-1||s.indicator===3),right:flash&&(s.indicator===1||s.indicator===3),salon:room};
+  for(const [name,m] of lamps){m.emissive.copy(m.color);m.emissiveIntensity=on[name]?1.7:0}
+  reverse.color.setHex(s.battery&&s.gear===-1?0xfff9e3:0x858889);
+  entry.forEach((m,i)=>m.color.setHex(s.battery&&pos[i]>.01?0xfff7ce:0x434844));
+  for(const m of inside){m.emissive.copy(m.color);m.emissiveIntensity=room?.48:0}
+  for(const a of signs)a.m.color.setScalar(s.battery?1:.025);
+  if(last!==destination){
+   last=destination;
+   for(const {c,tex,kind} of signs){
+    const ctx=c.getContext('2d'),rear=kind==='Rear LED';
+    ctx.fillStyle='#101416';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#fff9e8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 92px sans-serif';
+    ctx.fillText(rear?destination.split(' ')[0]:destination,c.width/2,66,c.width-17);tex.needsUpdate=true;
+   }
+  }
+ }
+ return {bus,update,sorR2:true,level,doors:pos,wheels,lamps,signs};
 }

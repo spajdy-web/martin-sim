@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.js?v=0.10.024';
-import {loadGLB} from '../shared/glb.js?v=0.10.024';
-import {getProject,saveProject,putAsset,getAsset,exportProject,uid} from '../shared/project.js?v=0.10.024';
+import * as T from '../vendor/three.module.js?v=0.10.025';
+import {loadGLB} from '../shared/glb.js?v=0.10.025';
+import {getProject,saveProject,putAsset,getAsset,exportProject,uid} from '../shared/project.js?v=0.10.025';
 const $=id=>document.getElementById(id),status=$('status');
 let project,selected,blob,renderer,scene,camera,model,az=.6,pitch=.3,dist=10,target=new T.Vector3(),pointer=null;
 try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));$('preview').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xd9e3dd);scene.add(new T.HemisphereLight(0xffffff,0x89928a,2.4));const sun=new T.DirectionalLight(0xffffff,2.5);sun.position.set(6,10,5);scene.add(sun);camera=new T.PerspectiveCamera(42,1,.05,10000);const grid=new T.GridHelper(40,40,0x8b9b90,0xaab7ac);scene.add(grid);const can=renderer.domElement;
@@ -14,3 +14,41 @@ $('add').onclick=async()=>{if(!selected||!project)return;try{const id=$('replace
 $('export').onclick=async()=>{try{await exportProject(project);status.textContent='Export pripravený.'}catch(e){status.textContent=e.message}};
 
 $('closer').onclick=()=>dist=Math.max(.2,dist*.75);$('further').onclick=()=>dist=Math.min(10000,dist/ .75);
+
+import {readVehiclePackage} from '../shared/vehicle-package.js?v=0.10.025';
+const picker=$('pkgFile'),apply=$('pkgApply'),reset=$('pkgReset'),msg=$('pkgMsg');
+let pending;
+function current(){
+ $('pkgCurrent').textContent='Aktívny model · '+(project?.sorPackage?.name||'vstavaný DPMM R2');
+ reset.disabled=!project?.sorPackage;
+}
+current();
+picker.onchange=async()=>{
+ pending=null;apply.disabled=true;
+ const file=picker.files[0];if(!file)return;
+ picker.disabled=true;msg.textContent='Overujem balík…';
+ try{
+  const {meta,pairs}=await readVehiclePackage(file);
+  const preview=await loadGLB(new Blob([pairs[0][1]]));
+  view(preview);pending={file,meta};apply.disabled=!project;
+  msg.textContent=meta.revision+' · 4 LOD · 3 dvere · pripravené na uloženie';
+ }catch(e){msg.textContent=e.message}finally{picker.disabled=false}
+};
+async function install(pkg){
+ picker.disabled=apply.disabled=reset.disabled=true;
+ try{
+  const next=await getProject();
+  if(pkg){
+   const id='sorpkg_'+uid(),revision=String(Date.now());
+   await putAsset(id,pkg.file,revision);
+   next.sorPackage={id,revision,name:pkg.meta.revision};
+  }else delete next.sorPackage;
+  delete next.fleet.sor.testAsset;
+  next.fleet.sor.revision=pkg?.meta.revision||'DPMM R2';
+  project=await saveProject(next);pending=null;picker.value='';
+  if(!pkg&&model&&scene){scene.remove(model.root);model=null}
+  msg.textContent='Uložené. Skúšobná jazda načíta aktívny model.';
+ }catch(e){msg.textContent=e.message}finally{current();picker.disabled=false;apply.disabled=!pending}
+}
+apply.onclick=()=>pending&&install(pending);
+reset.onclick=()=>install(null);

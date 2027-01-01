@@ -1,5 +1,5 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.10.024';
+export const VERSION='0.10.025';
 export function releaseURL(path,revision=VERSION){const u=new URL(path,ROOT);u.searchParams.set('v',revision);return u;}
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
 export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:{roads:{},buildings:{},stops:{}},assets:[],placements:[]});
@@ -24,6 +24,10 @@ export function validateProject(raw){
  for(const a of raw.assets||[]){if(!/^[a-zA-Z0-9_-]{1,100}$/.test(a.id)||ids.has(a.id))throw Error('Neplatné ID modelu');ids.add(a.id);p.assets.push({id:a.id,name:String(a.name||a.id).slice(0,120),kind:a.kind==='vehicle'?'vehicle':'object',file:'assets/imported/'+a.id+'.glb',revision:String(a.revision||'1')})}
  for(const a of raw.placements||[]){if(!ids.has(a.asset)||![a.x,a.z,a.rotation,a.scale].every(Number.isFinite)||a.scale<=0||a.scale>100||Math.abs(a.x)>100000||Math.abs(a.z)>100000)throw Error('Neplatné umiestnenie');p.placements.push({id:String(a.id),asset:a.asset,x:a.x,z:a.z,rotation:a.rotation,scale:a.scale})}
  for(const f of Object.values(p.fleet))if(f.testAsset&&!p.assets.some(a=>a.id===f.testAsset&&a.kind==='vehicle'))delete f.testAsset;
+ const pkg=raw.sorPackage;
+ if(pkg&&typeof pkg.id==='string'&&/^sorpkg_[a-zA-Z0-9_-]{1,80}$/.test(pkg.id)){
+  p.sorPackage={id:pkg.id,revision:String(pkg.revision).slice(0,60),name:String(pkg.name).slice(0,80),file:'assets/imported/'+pkg.id+'.vehicle.zip'};
+ }
  return p;
 }
 export async function getProject(){
@@ -55,4 +59,4 @@ export function makeZip(files){
  const a=new Uint8Array(46+n.length),b=new DataView(a.buffer);b.setUint32(0,0x02014b50,true);b.setUint16(4,20,true);b.setUint16(6,20,true);b.setUint16(8,0x800,true);b.setUint32(16,sum,true);b.setUint32(20,v.length,true);b.setUint32(24,v.length,true);b.setUint16(28,n.length,true);b.setUint32(42,offset,true);a.set(n,46);central.push(a);offset+=h.length+v.length;cs+=a.length}
  const end=new Uint8Array(22),d=new DataView(end.buffer);d.setUint32(0,0x06054b50,true);d.setUint16(8,files.length,true);d.setUint16(10,files.length,true);d.setUint32(12,cs,true);d.setUint32(16,offset,true);return new Blob([...chunks,...central,end],{type:'application/zip'});
 }
-export async function exportProject(p){const clean=validateProject(p),files=[['data/project.json',JSON.stringify(clean,null,2)]];for(const a of clean.assets)files.push([a.file,new Uint8Array(await (await getAsset(a)).arrayBuffer())]);download(makeZip(files),'Martin_SIM_project_changes.zip','application/zip')}
+export async function exportProject(p){const clean=validateProject(p),files=[['data/project.json',JSON.stringify(clean,null,2)]];for(const a of clean.assets.concat(clean.sorPackage||[]))files.push([a.file,new Uint8Array(await (await getAsset(a)).arrayBuffer())]);download(makeZip(files),'Martin_SIM_project_changes.zip','application/zip')}

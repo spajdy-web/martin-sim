@@ -1,4 +1,6 @@
-# Martin SIM — 0.10.024 · Historic Mirror Mounts & Urbanway Starter
+# Martin SIM 0.10.025 · SOR NSG 12 DPMM R2
+
+[Inštalácia, balíky vozidiel a výsledky testov](docs/025/QA.md)
 
 Samostatný statický webový projekt pre simulátor MHD Martin a Vrútky. Navrhovaný názov repozitára: **martin-sim**.
 
@@ -75,6 +77,6 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
 
-## Aktualizácia a cache (0.10.024)
+## Aktualizácia a cache (0.10.025)
 
-Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.10.024. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest24.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
+Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.10.025. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest25.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
