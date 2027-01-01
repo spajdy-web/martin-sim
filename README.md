@@ -1,4 +1,4 @@
-# Martin SIM — 0.10.023 · Physical Mirror Calibration
+# Martin SIM — 0.10.024 · Historic Mirror Mounts & Urbanway Starter
 
 Samostatný statický webový projekt pre simulátor MHD Martin a Vrútky. Navrhovaný názov repozitára: **martin-sim**.
 
@@ -20,6 +20,10 @@ Lokálne: z koreňa spusti `python3 -m http.server 8000` (Windows alternatíva `
 - `/editor/` – 2D mapa z rovnakých dát ako 3D hra. Výber vrstvy, hľadanie, presun uzlov (vrátane zdieľaných cestných uzlov), editácia značiek OSM, nová cesta z dvoch bodov, obdĺžniková budova, zastávka, umiestnenie importovaného objektu.
 - `/vehicles/` – šesť vozidiel, zapnutie/vypnutie dostupnosti pre hráča v kampani, revízia, okamžité otvorenie testovacieho menu konkrétneho vozidla. Všetkých šesť vozidiel je predvolene povolených v každom hernom režime, ale vlastníctvo a odomknutie závisí od postupu hráča. Explicitné lokálne nastavenia správcu majú prednosť. Testovací režim sa otvára zo stránky vozidiel. AI výprava používa generáciu hráčovho vozidla.
 - `/import/` – import GLB, náhľad s rotáciou a zoomom, kontrola rozmerov a počtu trojuholníkov, aktualizácia uloženého GLB. Importovaný objekt možno umiestniť na mapu; importované vozidlo možno skúšať ako vizuálnu náhradu nekĺbového vozidla s existujúcimi systémami.
+
+## Začiatok kampane
+
+Nový hráč vlastní od začiatku Iveco Urbanway CNG. Skúšobná jazda sa vykoná na tomto autobuse; po jej skončení hráč pokračuje so svojím Urbanwayom. Ostatné vozidlá sa kupujú za existujúcich podmienok (peniaze, kilometre, cestujúci), ŠM 11 má novú cenu 350 € / 10 km / 40 cestujúcich. Pri migrácii sa zachovajú existujúce nákupy a dosiahnutý postup. Len úplne nedotknutý starý profil s bezplatne pridelenou ŠM 11 sa napraví na Urbanway.
 
 ## Uloženie a zdieľanie
 
@@ -61,6 +65,7 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 `npm test`: čistá fyzika, dvere, ekonomika a reset. `npm run test:project`: schéma, GLB, editácia mapy, ZIP a kariéra. Pre smoke testy nainštaluj vývojový balík cez `npm install` a spusti `npm run test:smoke` alebo `npm run test:offline`. Smoke test používa Node + Canvas a reálnu Three.js scénu bez GPU. Staršie číslované testy a nástroje na extrakciu dát sú archivované pre spätnú kompatibilitu dokumentácie; niektoré očakávajú starý jednotný JSON alebo cesty pred migráciou. Aktuálne podporované testy sú vyššie.
 
+- [QA a zmeny 0.10.024](docs/024/QA.md)
 - [QA a zmeny 0.10.023](docs/023/QA.md)
 - [QA a zmeny 0.10.022](docs/022/QA.md)
 - [QA a zmeny 0.10.021](docs/021/QA.md)
@@ -70,6 +75,6 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
 
-## Aktualizácia a cache (0.10.023)
+## Aktualizácia a cache (0.10.024)
 
-Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.10.023. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest23.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
+Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.10.024. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest24.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.

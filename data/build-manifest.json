@@ -1,5 +1,5 @@
 {
-  "version": "0.10.023",
+  "version": "0.10.024",
   "order": [
     "src/engine/terrain.js",
     "src/engine/scenery.js",
@@ -49,7 +49,7 @@
     "src/engine/visuals.js": "sha256-uN7UTV1/MzF+ehfov8b2uQwQoUQPyUr2YJyxyDMjBos=",
     "src/engine/map-world.js": "sha256-GzsdXxc4V9+DWXV8dQuH9wET1BZB4dzoJCd6JqZjF3U=",
     "src/engine/map-route.js": "sha256-7IIqeJ6Ia70MUwqGh8PPPTRFsyVZUaiD93kfxt4w9Q0=",
-    "src/vehicles/vehicle.js": "sha256-LvXOfZxljRDXCGsko4HQ3YRoLzAxKQ5oWhIe+kukawo=",
+    "src/vehicles/vehicle.js": "sha256-9C01oEttNHaYHu8Q1Z6uhifk425X+B7bDxc4RRnNhAw=",
     "src/vehicles/urbanway-r4-model.js": "sha256-zXLMqXSb68zlUaTrt7HtP6KhKzUqtwAXVclCiTeP9O0=",
     "src/vehicles/urbanway-r4.js": "sha256-t0m2NKCS2zomufNEuJGhsOXhS9t3l3xiAt5NsqntY7I=",
     "src/vehicles/crossway.js": "sha256-fEElfYNS47BZ3zYkcl8/xTBe03Ofr8y1DJ9dmVB7HCY=",
@@ -60,14 +60,14 @@
     "src/engine/fallback.js": "sha256-WwbiieqLIkL5E1an/JJKwtQIrgKQoNigfvQunTuAOQY=",
     "src/sounds/audio.js": "sha256-0rCMyIpOs2MVARIfHKZsqoDD/Y0PL5k5QJOGFKa5bMw=",
     "src/engine/performance-run.js": "sha256-HvEzQyhO+f4kU5/vo+a9+GCm1v36H4ggwN/aUN5SbIw=",
-    "historical/ik/model.js": "sha256-ushQEBEPW2xKNudUm/6koduBkGEy2k9QN4yKvidsmBU=",
-    "historical/sm/model.js": "sha256-gUZjZPHXEwHkDGUmFrQlT2AhBMZTTkoEM1NbjRudNL8=",
-    "src/vehicles/cockpit-profile.js": "sha256-HC7a8utZkG0Ty24c/kPbKD2ItMHistKdNCWaBqvmspE=",
-    "src/vehicles/heritage.js": "sha256-bARwCBc+94Y9C2RikDuZC+EiP3QK7DUSwnzwKeKfufY=",
+    "historical/ik/model.js": "sha256-lPyBGPYajaTiP6FaIfYYPMaHCOyMGsK8vkBy7mMVVFs=",
+    "historical/sm/model.js": "sha256-B9We1LOntYq0eQ+n04gWo7TVNl/UT1uATD3kPMhh8wQ=",
+    "src/vehicles/cockpit-profile.js": "sha256-C69//4mTdS2KtiW73+PzGSUDyU2kCH3bpzy9K0pGJm8=",
+    "src/vehicles/heritage.js": "sha256-DanJWj7ILZCvoLYyuFYXaHobGKRqZ96TuXzQ7L39aUw=",
     "src/engine/startup-world.js": "sha256-kiyDWwZdZl/AyuGNFohb61zR/6Yo8lVXd3depyqFlB0=",
     "src/engine/startup-routes.js": "sha256-w1J6Pg7po9rMhuwLNUiBkpmOye0+Rc7kZbEysrc6Ms0=",
     "src/engine/startup-vehicles.js": "sha256-KIsCmEkssEFnfVWQerzhdy68ChUPNCF4FNypBktk5TM=",
     "src/engine/startup-environment.js": "sha256-6BAD0GCHDpc3sd2kgqRUn1E2CcUi3aZCMhZdJDsPKvI=",
-    "src/engine/game.js": "sha256-81kjpkQfgDKCuhuM66fdLgYxBhlWGmz7jh+m1fZJkg0="
+    "src/engine/game.js": "sha256-rCK3SPcRsNqZD5S7Q++BNuEl6EngY/h4EtfOHz9Jdnc="
   }
 }

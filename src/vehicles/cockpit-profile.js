@@ -32,10 +32,6 @@ function mountCabin22(model,c,id){
 // 023: independent body-mounted mirror geometry. Metres in chassis coordinates.
 // [anchor, elbow offset, head offset from elbow, horizontal optical field, downward aim]
 // Mounted to fixed opaque coachwork, never the glazing or a moving door leaf.
-const IK_MIRRORS23={
- left:[[-1.25,2.08,-6.60],[-.21,.04,-.35],[-.13,.02,-.14],19,-.09],
- right:[[1.13,2.88,-7.65],[.29,0,-.36],[.17,-.49,-.28],25,-.11]
-};
 const MIRROR23={
  urbanway:{
   left:[[-1.23,2.88,-8.45],[-.23,0,-.04],[-.10,-.46,-.03],19,-.10],
@@ -45,10 +41,6 @@ const MIRROR23={
   right:[[1.15,2.76,-8.20],[.27,0,-.23],[.19,-.30,-.15],27,-.13]},
  crossway:{
   left:[[-1.28,2.88,-8.32],[-.20,0,-.04],[-.14,-.36,-.04],21,-.11],
-  right:[[1.28,2.88,-8.52],[.24,0,-.25],[.20,-.44,-.12],25,-.12]},
- sm11:{
-  left:[[-1.21,2.08,-7.45],[-.16,.13,-.02],[-.12,.09,.04],17,-.08],
-  right:[[1.20,2.08,-7.45],[.19,.18,-.34],[.12,.08,-.21],23,-.10]},
- ik08:IK_MIRRORS23,ik10:IK_MIRRORS23
+  right:[[1.28,2.88,-8.52],[.24,0,-.25],[.20,-.44,-.12],25,-.12]}
 };
-function mirrorProfile23(id,side){return (MIRROR23[id]||MIRROR23.urbanway)[side<0?'left':'right'];}
+function mirrorProfile23(id,side){if(id==='sm11')return SM17.mirrorProfile24(side);if(id==='ik08'||id==='ik10')return IK17.mirrorProfile24(side);return (MIRROR23[id]||MIRROR23.urbanway)[side<0?'left':'right'];}

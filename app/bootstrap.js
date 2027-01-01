@@ -1,8 +1,8 @@
-import * as THREE from '../vendor/three.module.js?v=0.10.023';
-import * as simulation from '../src/engine/simulation.mjs?v=0.10.023';
-import * as ProjectAPI from '../shared/project.js?v=0.10.023';
-import {loadGLB} from '../shared/glb.js?v=0.10.023';
-const root=ProjectAPI.ROOT,VERSION='0.10.023';
+import * as THREE from '../vendor/three.module.js?v=0.10.024';
+import * as simulation from '../src/engine/simulation.mjs?v=0.10.024';
+import * as ProjectAPI from '../shared/project.js?v=0.10.024';
+import {loadGLB} from '../shared/glb.js?v=0.10.024';
+const root=ProjectAPI.ROOT,VERSION='0.10.024';
 const releaseURL=path=>ProjectAPI.releaseURL(path);
 async function get(path,kind='json'){const res=await fetch(releaseURL(path));if(!res.ok)throw Error('Chýba '+path);return await res[kind]()}
 async function script(path,manifest){

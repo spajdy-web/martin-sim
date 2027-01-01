@@ -326,23 +326,25 @@ export function finalResult(s,total,planned=24*60){const delay=Math.max(0,Math.r
 export function signedTime(seconds){const n=Math.round(seconds);return (n<0?'−':'+')+Math.floor(Math.abs(n)/60).toString().padStart(2,'0')+':'+(Math.abs(n)%60).toString().padStart(2,'0');}
 // Campaign progression: all three conditions are checked atomically.
 export const CAREER_FLEET21=[
- {id:'sm11',price:0,km:0,pax:0,era:0},
+ {id:'sm11',price:350,km:10,pax:40,era:0},
  {id:'ik08',price:450,km:18,pax:80,era:1},
  {id:'ik10',price:650,km:30,pax:140,era:1},
  {id:'crossway',price:1250,km:65,pax:300,era:2},
- {id:'urbanway',price:2200,km:120,pax:550,era:3},
+ {id:'urbanway',price:0,km:0,pax:0,era:3},
  {id:'sor',price:2500,km:155,pax:700,era:3}
 ];
 export function canPurchase21(c,id){const t=CAREER_FLEET21.find(v=>v.id===id);return !!t&&!c.failed&&!c.owned[id]&&c.balance>=t.price&&c.km>=t.km&&c.carried>=t.pax;}
 export function purchase21(c,id){if(!canPurchase21(c,id))return false;c.balance-=CAREER_FLEET21.find(v=>v.id===id).price;c.owned[id]=true;return true;}
 export function fleetEra21(id){return CAREER_FLEET21.find(v=>v.id===id)?.era??3;}
 export function normalizeMirror22(a={}){return {yaw:clamp(Number(a?.yaw)||0,-.10,.10),pitch:clamp(Number(a?.pitch)||0,-.10,.10)};}
-export const newCareer=()=>({mirrorAdjustments:{},progression:21,km:0,balance:200,trialPassed:false,failed:false,owned:{sm11:true},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},awardedTrips:[]});
+export const newCareer=()=>({mirrorAdjustments:{},progression:24,km:0,balance:200,trialPassed:false,failed:false,owned:{urbanway:true},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},awardedTrips:[]});
 export function normalizeCareer(value){
  const c=newCareer();if(!value||typeof value!=='object')return c;
- for(const k of ['carried','bestForward','bestReverse'])c[k]=Math.max(0,Number(value[k])||0);c.balance=Number.isFinite(value.balance)?value.balance:200;c.trialPassed=value.trialPassed===true||value.forward===true||value.reverse===true;c.failed=value.failed===true||c.balance<=-100;c.owned={sm11:true};for(const id of Object.keys(BUS_CONFIG))if(value.owned?.[id]===true)c.owned[id]=true;
+ for(const k of ['carried','bestForward','bestReverse'])c[k]=Math.max(0,Number(value[k])||0);c.balance=Number.isFinite(value.balance)?value.balance:200;c.trialPassed=value.trialPassed===true||value.forward===true||value.reverse===true;c.failed=value.failed===true||c.balance<=-100;c.owned={urbanway:true};
+ // Correct the unintended free ŠM starter on an untouched 0.10.021–023 save only.
+ const unusedStarter=value.progression===21&&!c.trialPassed&&!c.failed&&!value.km&&!c.carried&&c.balance===200&&!Object.keys(value.fleet||{}).length&&!Object.keys(value.qualifications||{}).length&&Object.keys(value.owned||{}).filter(id=>value.owned[id]===true).every(id=>id==='sm11')&&!(value.awardedTrips||[]).length;
+ for(const id of Object.keys(BUS_CONFIG))if(value.owned?.[id]===true&&!(unusedStarter&&id==='sm11'))c.owned[id]=true;
  if(value.owned?.ikarus)c.owned.ik08=true;
- if(value.progression!==21&&!value.owned)c.owned.urbanway=true;
  c.km=Math.max(0,Number.isFinite(value.km)?value.km:Object.values(value.fleet||{}).reduce((a,v)=>a+Math.max(0,Number(v?.odometer)||0),0));
  for(const k of ['forward','reverse'])c[k]=value[k]===true;
  for(const id of Object.keys(BUS_CONFIG)){const a=value.mirrorAdjustments?.[id];if(a&&typeof a==='object'){c.mirrorAdjustments[id]={};for(const side of [-1,1])if(a[side])c.mirrorAdjustments[id][side]=normalizeMirror22(a[side]);}}

@@ -1,6 +1,6 @@
-import * as T from '../vendor/three.module.js?v=0.10.023';
-import {loadGLB} from '../shared/glb.js?v=0.10.023';
-import {getProject,saveProject,putAsset,getAsset,exportProject,uid} from '../shared/project.js?v=0.10.023';
+import * as T from '../vendor/three.module.js?v=0.10.024';
+import {loadGLB} from '../shared/glb.js?v=0.10.024';
+import {getProject,saveProject,putAsset,getAsset,exportProject,uid} from '../shared/project.js?v=0.10.024';
 const $=id=>document.getElementById(id),status=$('status');
 let project,selected,blob,renderer,scene,camera,model,az=.6,pitch=.3,dist=10,target=new T.Vector3(),pointer=null;
 try{renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));$('preview').append(renderer.domElement);scene=new T.Scene();scene.background=new T.Color(0xd9e3dd);scene.add(new T.HemisphereLight(0xffffff,0x89928a,2.4));const sun=new T.DirectionalLight(0xffffff,2.5);sun.position.set(6,10,5);scene.add(sun);camera=new T.PerspectiveCamera(42,1,.05,10000);const grid=new T.GridHelper(40,40,0x8b9b90,0xaab7ac);scene.add(grid);const can=renderer.domElement;

@@ -422,6 +422,7 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
   const feeds=Object.values(rigs).map(r=>r.feed).filter(Boolean),visible=feeds.map(o=>o.visible);
   const oldBus=bus.visible,prev=renderer.getRenderTarget(),oldAuto=renderer.autoClear;
   bus.visible=true;renderer.autoClear=true;feeds.forEach(o=>o.visible=false);
+  const windows=bus.mirrorWindows24||[];for(const [mesh,original,tint] of windows)mesh.material=tint;
   try{
    for(const m of mirrors){
     const rig=rigs[m.side];if(!s.damage[m.side]?.attached)continue;
@@ -432,7 +433,7 @@ function buildCabin(isSOR=false,isUrban=false,isCrossway=false){
     try{renderer.setRenderTarget(m.target);renderer.clear();renderer.render(scene,m.camera);mirrorFrames++;}
     finally{rig.base.visible=was}
    }
-  }finally{feeds.forEach((o,i)=>o.visible=visible[i]);renderer.setRenderTarget(prev);renderer.autoClear=oldAuto;bus.visible=oldBus}
+  }finally{for(const [mesh,original] of windows)mesh.material=original;feeds.forEach((o,i)=>o.visible=visible[i]);renderer.setRenderTarget(prev);renderer.autoClear=oldAuto;bus.visible=oldBus}
  }
  return {cab,pillars:[pillarL,pillarR],layout,update,updateGauges,controls,mirrors,renderMirrors,dashCanvas,pcCanvas,sorTellCanvas,sorDeck,sorGear,sorRockers,mirrorFrames:()=>mirrorFrames};
 }

@@ -6,7 +6,12 @@ function makeHistoric17(id){
   const a=sm?SM17.make(l):IK17.make(l,id==='ik08'?'280.08':'280.10');
   a.root.rotation.y=Math.PI;a.root.position.z=sm?-2.27:.39;bus.add(a.root);
   a.wheels=[];a.root.traverse(n=>{if(/^Mirror_[-1]/.test(n.name)||n.name==='PaperBoards')n.visible=false;if(/_Wheel_[LR]$/.test(n.name)){n.rotation.order='YXZ';a.wheels.push(n)}});
-  prepareCab18(a,sm);return a;
+  prepareCab18(a,sm);
+  // Only for the owner's mirror pass, render exterior windows as dark glazing at grazing angle.
+  // Never mutate/recompile the normal transparent materials every frame.
+  const mirrorGlass=new THREE.MeshStandardMaterial({color:0x53727b,roughness:.3,metalness:.18,side:THREE.DoubleSide});
+  a.mirrorWindows=[];a.root.traverse(n=>{if(n.isMesh&&/^(Clear_Glazing|Glazing_Clear)$/.test(n.material?.name))a.mirrorWindows.push([n,n.material,mirrorGlass])});
+  return a;
  }
  const boards=[false,true].map(side=>{
   const c=document.createElement('canvas');c.width=side?896:256;c.height=256;
@@ -24,7 +29,7 @@ function makeHistoric17(id){
   for(const [i,p] of boards.entries()){const map=p.material.map,c=map.image,x=c.getContext('2d');x.fillStyle='#edc746';x.fillRect(0,0,c.width,c.height);x.fillStyle='#17160f';x.textAlign='center';x.textBaseline='middle';x.font='bold 188px serif';x.fillText(num,128,134,231);if(i){x.font='bold 76px serif';x.fillText(dest,567,81,614);x.font='bold 49px serif';x.fillText(from+' – '+via,567,174,608)}map.needsUpdate=true}
  }
  return {bus,historic:true,boards,cache,update(s,dt){
-  const l=test17?lod17:0;if(active!==cache[l]||!active){if(active)active.root.visible=false;active=cache[l]??=load(l);active.root.visible=true;bus.optics18={front:active.root,back:sm?active.root:active.root.getObjectByName('Rear_article')}}
+  const l=test17?lod17:0;if(active!==cache[l]||!active){if(active)active.root.visible=false;active=cache[l]??=load(l);active.root.visible=true;bus.optics18={front:active.root,back:sm?active.root:active.root.getObjectByName('Rear_article')};bus.mirrorWindows24=active.mirrorWindows}
   bus.position.set(s.x,s.y||0,s.z);bus.rotation.set(Math.atan(s.grade||0),-s.yaw,Math.atan(s.roll||0),'YXZ');
   s.doors.forEach((v,i)=>door[i]=approach(door[i]||0,+v,dt*1.28));
   const blink=s.elapsed%.8<.4,km=Math.abs(s.speed)*3.6;

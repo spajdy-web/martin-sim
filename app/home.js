@@ -1,4 +1,4 @@
-import {getProject,saveProject,download,exportProject,validateProject,resetProject} from '../shared/project.js?v=0.10.023';
+import {getProject,saveProject,download,exportProject,validateProject,resetProject} from '../shared/project.js?v=0.10.024';
 const $=id=>document.getElementById(id),status=$('status');
 let p;
 try{p=await getProject();status.textContent=p.assets.length+' modelov · '+Object.values(p.edits).reduce((a,v)=>a+Object.keys(v).length,0)+' úprav mapy · '+Object.values(p.fleet).filter(f=>f.campaign).length+' vozidiel kampane';}catch(e){status.textContent=e.message}

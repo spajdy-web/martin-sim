@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.module.js?v=0.10.023';
+import * as T from '../vendor/three.module.js?v=0.10.024';
 export async function loadGLB(blob){
  if(blob.size>100*1024*1024)throw Error('GLB môže mať najviac 100 MB.');
  const bytes=new Uint8Array(await blob.arrayBuffer()),d=new DataView(bytes.buffer);
