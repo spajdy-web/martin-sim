@@ -7,10 +7,10 @@
     "test": "node src/test.mjs",
     "offline": "python3 build.py",
     "test:project": "node tools/test_project21.mjs",
-    "test:smoke": "node tools/test27.cjs --modular",
-    "test:offline": "python3 build.py && node tools/test27.cjs dist/Martin_SIM_0.11.001.html"
+    "test:smoke": "node tools/test28.cjs --modular",
+    "test:offline": "python3 build.py && node tools/test28.cjs dist/Martin_SIM_0.11.002.html"
   },
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "Martin SIM \u2013 modular static simulator and project studio",
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.100"

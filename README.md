@@ -1,6 +1,6 @@
-# Martin SIM 0.11.001 · Lane Editing & Map Persistence Hotfix
+# Martin SIM 0.11.002 · Route Variants & Qualification Update
 
-[Editor – nezávislé pruhy, napojenia, revízie mapy a výsledky testov](docs/027/QA.md)
+[Linkové varianty, zácvik a QA](docs/028/QA.md) · [Predchádzajúce úpravy mapy](docs/027/QA.md)
 
 Po uložení mapy v editore obnov /game/ na rovnakej adrese; skontroluj rovnakú revíziu v menu. Záložný JSON možno importovať aj do samostatného offline buildu cez menu hry. Pred vymazaním dát prehliadača exportuj zálohu.
 
@@ -28,6 +28,8 @@ Lokálne: z koreňa spusti `python3 -m http.server 8000` (Windows alternatíva `
 ## Začiatok kampane
 
 Nový hráč vlastní od začiatku Iveco Urbanway CNG. Skúšobná jazda sa vykoná na tomto autobuse; po jej skončení hráč pokračuje so svojím Urbanwayom. Ostatné vozidlá sa kupujú za existujúcich podmienok (peniaze, kilometre, cestujúci), ŠM 11 má novú cenu 350 € / 10 km / 40 cestujúcich. Pri migrácii sa zachovajú existujúce nákupy a dosiahnutý postup. Len úplne nedotknutý starý profil s bezplatne pridelenou ŠM 11 sa napraví na Urbanway.
+
+Po skúšobnej jazde sú dostupné zácviky všetkých variantov. Úspešný zácvik odomyká iba konkrétny variant aj pre režim Linka. Staršie kvalifikácie sa migrujú podľa ID trás. V editore možno vytvárať alfanumerické linky a viac než dva varianty v skupine.
 
 ## Uloženie a zdieľanie
 
@@ -80,6 +82,6 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
 
-## Aktualizácia a cache (0.11.001)
+## Aktualizácia a cache (0.11.002)
 
-Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.11.001. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest27.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
+Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.11.002. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest27.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.

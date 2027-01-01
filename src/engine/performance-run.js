@@ -15,8 +15,8 @@ function atPerformanceOrigin(r,s){
  // Stop near the approach, facing the correct direction. Never teleport across terminal platforms.
  return distance<15&&angle<Math.PI*.42&&Math.abs(s.speed)<.25;
 }
-function eligiblePerformance(c,id,mode,complete,sessionCareer){
- if(!sessionCareer)return mode==='line';
+function eligiblePerformance(c,id,mode,qualified,sessionCareer,dir,testing=false){
+ if(testing)return mode==='line';
  if(c.failed||!c.trialPassed)return false;
- return mode==='training'?(id==='10'||complete('10')):mode==='line'&&complete(id);
+ return mode==='training'?sessionCareer:mode==='line'&&qualified(id,dir);
 }

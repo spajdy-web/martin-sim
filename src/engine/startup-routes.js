@@ -1,5 +1,5 @@
 const catalog=routeCatalog(MARTIN_DATA),catalogById=new Map(catalog.map(v=>[v.id,v])),lineCache=new Map();
-function lineRoute(id,dir='forward'){const v=catalogById.get(id)||catalogById.get('10'),r=v.ids[dir==='reverse'&&v.ids.length>1?1:0],key=r+(v.short?':short':'');if(!lineCache.has(key))lineCache.set(key,makeLineRoute(MARTIN_DATA,r,v.short));return lineCache.get(key);}
+function lineRoute(id,dir='forward'){const v=catalogById.get(id),r=resolveVariant(v,dir);if(!r)throw Error('Neplatná linka alebo variant: '+id+' / '+dir);const short=variantShort(v,r),key=r+(short?':short':'');if(!lineCache.has(key))lineCache.set(key,makeLineRoute(MARTIN_DATA,r,short));return lineCache.get(key);}
 let route=lineRoute('10'),TOTAL=route.length,STOPS=route.stops;
 const trialTarget=STOPS[0].p,LEAD=60;
 const FLEET=[{id:'urbanway',name:'Iveco UrbanWay CNG',price:0,ready:true},{id:'man',name:'MAN Lion’s City U CNG',price:1500},{id:'sor',name:'SOR NSG 12',price:2500,ready:true,test:true},{id:'karosa',name:'Karosa B 732/1',price:4000},{id:'c744',name:'Karosa C 744',price:5000},{id:'crossway',name:'Irisbus Crossway LE 12M',price:3000,ready:true,test:true},{id:'sorc105',name:'SOR C 10,5',price:2200}];
@@ -30,7 +30,7 @@ const routeDemandCache=new WeakMap();
 function routeDemand(){let weights=routeDemandCache.get(route);if(!weights){weights=route.stops.map(st=>{const p=route.at(st.s);return osmWorld.passengerWeight({id:st.id,name:st.name,p:[p.x,p.z]});});routeDemandCache.set(route,weights);}return {weight:weights[s.next]||1,weights,sequence:s.next};}
 let freeSequence=0;
 function seedFree(near){seedDemand(s,Math.abs(Number(near.id))%100000,false,{weight:near.weight||1,sequence:freeSequence++});}
-function chooseRoute(){if(mode==='trial'){if(!route.nav||route.name!=='DPMM')setRoute(originalTrial());return;}if(mode==='deadhead')return;const r=lineRoute(routeOption(),$('direction').value);if(route!==r)setRoute(r);}
+function chooseRoute(){if(mode==='trial'){if(!route.nav||route.name!=='DPMM')setRoute(originalTrial());return;}if(mode==='deadhead')return;const r=lineRoute(routeOption(),$('direction').value||'forward');if(route!==r)setRoute(r);}
 
 buildRouteGuides();
 function meshBox(parent,w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;}

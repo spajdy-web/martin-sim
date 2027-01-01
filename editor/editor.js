@@ -1,10 +1,10 @@
-import {getProject,saveProject,readMap,applyEdits,exportProject,validateProject,download,uid,releaseURL,loadMapProject} from '../shared/project.js?v=0.11.001';
-import '../src/engine/editor-geometry.js?v=0.11.001';
-import '../src/engine/map-route.js?v=0.11.001';
-import {STOP_MINUTES,clamp} from '../src/engine/simulation.mjs?v=0.11.001';
+import {getProject,saveProject,readMap,applyEdits,exportProject,validateProject,download,uid,releaseURL,loadMapProject} from '../shared/project.js?v=0.11.002';
+import '../src/engine/editor-geometry.js?v=0.11.002';
+import '../src/engine/map-route.js?v=0.11.002';
+import {STOP_MINUTES,clamp} from '../src/engine/simulation.mjs?v=0.11.002';
 const routeRoadCache=new WeakMap();
 Object.assign(globalThis,{STOP_MINUTES,clamp,excludedRoadTunnel:w=>['yes','building_passage'].includes(w.tags.tunnel)&&w.id!=='293826017',busRouteRoads:d=>{if(!routeRoadCache.has(d))routeRoadCache.set(d,new Set(d.routes.flatMap(r=>r.members.filter(m=>m.type==='w'&&!m.role).map(m=>m.ref))));return routeRoadCache.get(d)}});
-const {routeCatalog,makeLineRoute}=globalThis.MartinRoutes;
+const {routeCatalog,makeLineRoute,validLineRef}=globalThis.MartinRoutes;
 const $=id=>document.getElementById(id),can=$('map'),ctx=can.getContext('2d'),ins=$('editor');
 const layers=[
  ['roads','Cesty a pruhy','#65736f'],['routes','Linkové vedenia','#007f7c'],['stops','Zastávky','#0085a9'],['trafficSigns','Značky','#dd662f'],['signals','Semafory','#b5233c'],['crossings','Priechody','#d0a858'],['buildings','Budovy','#a9a69a'],['trees','Vegetácia','#4e8753'],['streetProps','Lampy a mobiliár','#a17d36'],['rail','Koľajnice','#756480'],['barrier','Ploty','#996741'],['land','Plochy / zeleň','#a2c39b'],['railCrossings','Železničné priecestia','#76498e'],['placements','360° GLB objekty','#ab59a2'],['spawns','Štartovacie body','#2366be']
@@ -118,9 +118,20 @@ function routeStopRows(r){return r.members.filter(m=>m.role.startsWith('stop'))}
 function routeStopName(m){return map.stops.find(s=>s.id===m.ref)?.tags.name||m.ref}
 function updateRoutePreview(){routePreview=null;if(selection?.k!=='routes')return;const r=selected();if(!r)return;try{routePreview=makeLineRoute({...map},r.id)}catch(e){$('status').textContent=e.message}}
 function routeInspector(r){
- heading('Linkové relácie');
- field('Smer / variant',r.id,v=>{selection={k:'routes',id:v};updateRoutePreview();present();draw()},map.routes.map(a=>[a.id,(a.tags.ref||'?')+' · '+(a.tags.name||a.id)]));
- tag(r,'name','Názov smeru');tag(r,'ref','Číslo linky');tag(r,'studio:catalog','Nová skupina linky / variant (ID)');tag(r,'studio:disabled','Vypnutá v hre',yes);
+ heading('Linková skupina');
+ const groups=routeCatalog(map),group=groups.find(g=>g.id===r.tags['studio:catalog'])||groups.find(g=>g.ids.includes(r.id)),groupId=group?.id||r.tags['studio:catalog']||r.tags.ref||'';
+ const choose=id=>{selection={k:'routes',id};updateRoutePreview();present();draw()};
+ const groupOptions=groups.map(g=>[g.id,g.label+' · '+g.ids.length+' variantov']);
+ if(!groupOptions.some(g=>g[0]===groupId))groupOptions.push([groupId,groupId+' · koncept']);
+ field('Skupina linky',groupId,v=>{const g=groups.find(g=>g.id===v);if(g?.ids.length)choose(g.ids[0])},groupOptions);
+ const siblings=map.routes.filter(a=>group?.ids.includes(a.id)||a.tags['studio:catalog']===groupId||a.id===r.id);
+ field('Smer / variant',r.id,choose,siblings.map(a=>[a.id,(a.tags.name||a.id)+(a.tags['studio:disabled']==='yes'?' · vypnutý':'')]));
+ note(siblings.length+' variantov · každý má vlastné zastávky a zácvik.');
+ ins.append(button('Pridať variant do tejto skupiny',()=>createRouteVariant(r.tags.ref||groupId,groupId)));
+ tag(r,'name','Názov smeru / variantu');
+ field('Označenie linky',r.tags.ref||'',v=>{v=v.trim();if(!validLineRef(v))throw Error('Zadaj označenie, napr. X51 alebo 10A.');change(()=>{r.tags.ref=v;capture('routes',r)})});
+ field('ID skupiny (preradenie variantu)',groupId,v=>{v=v.trim();if(!/^[a-zA-Z0-9_-]{1,30}$/.test(v)||['__proto__','constructor','prototype'].includes(v))throw Error('Neplatné ID skupiny');change(()=>{r.tags['studio:catalog']=v;capture('routes',r)})});
+ tag(r,'studio:disabled','Vypnutá v hre',yes);
  note('Zmena poradia zastávok prepne smer na automatické vedenie po cestách. Cestné úseky môžeš zvoliť aj ručne.');
  const stoplist=routeStopRows(r);
  for(const [i,m] of stoplist.entries()){const d=document.createElement('div');d.className='stoprow';const t=document.createElement('span');t.textContent=(i+1)+'. '+routeStopName(m);
@@ -193,11 +204,17 @@ function splitRoad(r){if(vertex<=0||vertex>=r.p.length-1)return msg('Vyber vnút
  r.p=r.p.slice(0,vertex+1);r.n=r.n.slice(0,vertex+1);capture('roads',r);capture('roads',next);for(const route of map.routes){if(route.members.some(m=>m.type==='w'&&!m.role&&m.ref===r.id)){route.members=route.members.flatMap(m=>m.type==='w'&&!m.role&&m.ref===r.id?[m,{...m,ref:next.id}]:[m]);capture('routes',route)}}
  vertex=0;laneVertex=0;
 });}
+function createRouteVariant(ref,group=ref){
+ if(!validLineRef(ref)||!/^[a-zA-Z0-9_-]{1,30}$/.test(group)||['__proto__','constructor','prototype'].includes(group))return msg('Zadaj platné označenie linky (napr. X51).');
+ const name=prompt('Názov smeru / variantu','Nový variant '+ref);if(name===null)return;
+ if(!name.trim())return msg('Zadaj názov variantu.');
+ change(()=>{const r={id:id(),tags:{name:name.trim(),ref,route:'bus','studio:catalog':group,'studio:auto':'yes'},members:[]};capture('routes',r);selection={k:'routes',id:r.id}});
+ task={kind:'routeStop'};visible.add('stops');msg('Klikaj na zastávky variantu. Esc ukončí pridávanie.');draw();
+}
 function addStart(){selection=null;routePreview=null;task=null;
  if(active==='routes'){
-  const ref=prompt('Číslo novej linky (1–3 číslice)','60');if(!ref||!/^\d{1,3}$/.test(ref)||ref==='10')return msg('Zadaj nové číslo linky. Linka 10 je vyhradená pre zácvik.');
-  const name=prompt('Názov smeru','Nová linka '+ref);if(name===null)return;
-  change(()=>{const r={id:id(),tags:{name,ref,route:'bus','studio:catalog':ref,'studio:auto':'yes'},members:[]};capture('routes',r);selection={k:'routes',id:r.id}});task={kind:'routeStop'};visible.add('stops');msg('Klikaj na zastávky novej linky. Esc ukončí pridávanie.');return;
+  const ref=prompt('Označenie linky (napr. X51 alebo 10A)','60')?.trim();if(!ref)return;
+  return createRouteVariant(ref);
  }
  if(active==='placements'&&!project.assets.some(a=>a.kind==='object'))return msg('Najprv importuj objekt GLB v štúdiu.');
  task={kind:'add',points:[]};present();buttons();msg(pointKeys.has(active)?'Klikni na novú polohu.':'Klikaj na body tvaru a stlač Dokončiť.');draw();}
@@ -259,7 +276,7 @@ $('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').oncl
 $('select').onclick=()=>setMode('select');$('pan').onclick=()=>setMode('pan');$('new').onclick=addStart;$('finish').onclick=()=>{if(task?.points)create(task.points)};$('cancel').onclick=()=>{task=null;buttons();msg('Výber');draw()};
 $('undo').onclick=()=>applyHistory(true);$('redo').onclick=()=>applyHistory(false);
 $('hide').onclick=()=>{$('right').hidden=true;$('show').hidden=false};$('show').onclick=()=>{$('right').hidden=false;$('show').hidden=true};
-$('find').onclick=()=>{const q=$('search').value.toLowerCase().trim();if(!q)return;for(const k of [active,...layers.map(x=>x[0])]){const r=rows(k).find(a=>(a.tags?.name||'').toLowerCase().includes(q)||a.id===q);if(r){setActive(k);selection={k,id:r.id};vertex=0;lane=0;laneVertex=0;laneEdit=k==='roads'&&!!r.laneLayout;updateRoutePreview();const p=k==='routes'?routePreview?.stops[0]?.p:pts(k,r)[0];if(p){center=[...p];scale=Math.max(scale,1)}present();draw();return}}msg('Nenašlo sa.')};
+$('find').onclick=()=>{const q=$('search').value.toLowerCase().trim();if(!q)return;for(const k of [active,...layers.map(x=>x[0])]){const r=rows(k).find(a=>(a.tags?.name||'').toLowerCase().includes(q)||(a.tags?.ref||'').toLowerCase()===q||a.id===q);if(r){setActive(k);selection={k,id:r.id};vertex=0;lane=0;laneVertex=0;laneEdit=k==='roads'&&!!r.laneLayout;updateRoutePreview();const p=k==='routes'?routePreview?.stops[0]?.p:pts(k,r)[0];if(p){center=[...p];scale=Math.max(scale,1)}present();draw();return}}msg('Nenašlo sa.')};
 $('search').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
 function validate(){
  const p=validateProject(project);
@@ -267,8 +284,7 @@ function validate(){
  // Verify only affected/new relations, preserving existing imperfect OSM data.
  const changedRoads=new Set(Object.keys(p.edits.roads)),changedStops=new Set(Object.keys(p.edits.stops));
  const checked=new Set(Object.keys(p.edits.routes));
- for(const v of routeCatalog(map))if(v.ids.length>2)throw Error('Skupina '+v.id+' má viac než 2 smery. Použi vlastný variant ID.');
- for(const r of map.routes.filter(a=>checked.has(a.id)&&a.tags['studio:disabled']!=='yes')){if(!/^\d{1,3}$/.test(r.tags.ref||'')&&r.tags['studio:catalog'])throw Error('Neplatné číslo linky '+r.id);if(r.tags['studio:catalog']&&!/^[a-zA-Z0-9_-]{1,30}$/.test(r.tags['studio:catalog']))throw Error('Neplatná skupina linky');if(!r.tags.name)throw Error('Chýba názov trasy');try{makeLineRoute({...map},r.id)}catch(e){throw Error('Linka '+r.tags.ref+' · '+e.message)}}
+ for(const r of map.routes.filter(a=>checked.has(a.id)&&a.tags['studio:disabled']!=='yes')){if(!validLineRef(r.tags.ref||''))throw Error('Neplatné číslo linky '+r.id);if(r.tags['studio:catalog']&&!/^[a-zA-Z0-9_-]{1,30}$/.test(r.tags['studio:catalog']))throw Error('Neplatná skupina linky');if(!r.tags.name)throw Error('Chýba názov trasy');try{makeLineRoute({...map},r.id)}catch(e){throw Error('Linka '+r.tags.ref+' · '+e.message)}}
  if(!routeCatalog(map).some(a=>a.id==='10'&&a.ids.includes('13634389')&&a.ids.includes('13634388')))throw Error('Zácvik vyžaduje oba smery linky 10.');
  try{makeLineRoute(map,'13634389');makeLineRoute(map,'13634388')}catch(e){throw Error('Zácvik – trasa 10 je nepriechodná: '+e.message)}
  return p;

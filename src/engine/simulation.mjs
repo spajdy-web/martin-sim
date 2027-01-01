@@ -337,7 +337,7 @@ export function canPurchase21(c,id){const t=CAREER_FLEET21.find(v=>v.id===id);re
 export function purchase21(c,id){if(!canPurchase21(c,id))return false;c.balance-=CAREER_FLEET21.find(v=>v.id===id).price;c.owned[id]=true;return true;}
 export function fleetEra21(id){return CAREER_FLEET21.find(v=>v.id===id)?.era??3;}
 export function normalizeMirror22(a={}){return {yaw:clamp(Number(a?.yaw)||0,-.10,.10),pitch:clamp(Number(a?.pitch)||0,-.10,.10)};}
-export const newCareer=()=>({mirrorAdjustments:{},progression:24,km:0,balance:200,trialPassed:false,failed:false,owned:{urbanway:true},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},awardedTrips:[]});
+export const newCareer=()=>({mirrorAdjustments:{},progression:24,km:0,balance:200,trialPassed:false,failed:false,owned:{urbanway:true},fleet:{},carried:0,forward:false,reverse:false,bestForward:0,bestReverse:0,qualifications:{},variantQualifications:{},variantGroupRewards:{},variantMigration:0,awardedTrips:[]});
 export function normalizeCareer(value){
  const c=newCareer();if(!value||typeof value!=='object')return c;
  for(const k of ['carried','bestForward','bestReverse'])c[k]=Math.max(0,Number(value[k])||0);c.balance=Number.isFinite(value.balance)?value.balance:200;c.trialPassed=value.trialPassed===true||value.forward===true||value.reverse===true;c.failed=value.failed===true||c.balance<=-100;c.owned={urbanway:true};
@@ -350,14 +350,18 @@ export function normalizeCareer(value){
  for(const id of Object.keys(BUS_CONFIG)){const a=value.mirrorAdjustments?.[id];if(a&&typeof a==='object'){c.mirrorAdjustments[id]={};for(const side of [-1,1])if(a[side])c.mirrorAdjustments[id][side]=normalizeMirror22(a[side]);}}
  for(const id of Object.keys(BUS_CONFIG)){if(value.fleet&&value.fleet[id])c.fleet[id]=normalizeVehicleCare(id,value.fleet[id]);}
  for(const id of Object.keys(value.qualifications||{})){const q=value.qualifications?.[id];if(q)c.qualifications[id]={forward:q.forward===true,reverse:q.reverse===true,bestForward:Number(q.bestForward)||0,bestReverse:Number(q.bestReverse)||0};}
+ c.variantMigration=value.variantMigration===1?1:0;
+ c.variantQualifications=Object.fromEntries(Object.entries(value.variantQualifications||{}).filter(([id,q])=>/^[a-zA-Z0-9:_-]{1,160}$/.test(id)&&q&&typeof q==='object').map(([id,q])=>[id,{passed:q.passed===true,best:clamp(Number(q.best)||0,0,100)}]));
+ c.variantGroupRewards=Object.fromEntries(Object.entries(value.variantGroupRewards||{}).filter(([id,q])=>/^[a-zA-Z0-9_-]{1,30}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id)&&q===true));
  c.awardedTrips=Array.isArray(value.awardedTrips)?value.awardedTrips.filter(v=>typeof v==='string').slice(-100):[];
  return c;
 }
-export function completeCareerTrip(c,s,direction,training,result,tripId,line="10"){
+export function completeCareerTrip(c,s,direction,training,result,tripId,line="10",variant=null){
  if(c.awardedTrips.includes(tripId))return false;
  c.awardedTrips.push(tripId);c.awardedTrips=c.awardedTrips.slice(-100);
  c.balance+=s.earned;c.carried+=s.carried;
- if(training){const key=direction==='reverse'?'reverse':'forward',best=key==='reverse'?'bestReverse':'bestForward';const q=line==="10"?c:(c.qualifications[line]??={forward:false,reverse:false,bestForward:0,bestReverse:0});q[key]=q[key]||result.passed;q[best]=Math.max(q[best],result.score);}
+ if(training&&variant){c.variantQualifications??={};const q=c.variantQualifications[variant]??={passed:false,best:0};q.passed=q.passed||result.passed===true;q.best=Math.max(q.best,result.score);}
+ else if(training){const key=direction==='reverse'?'reverse':'forward',best=key==='reverse'?'bestReverse':'bestForward';const q=line==="10"?c:(c.qualifications[line]??={forward:false,reverse:false,bestForward:0,bestReverse:0});q[key]=q[key]||result.passed;q[best]=Math.max(q[best],result.score);}
  return true;
 }
 

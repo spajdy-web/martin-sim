@@ -1,5 +1,5 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.11.001';
+export const VERSION='0.11.002';
 export function releaseURL(path,revision=VERSION){const u=new URL(path,ROOT);u.searchParams.set('v',revision);return u;}
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
 export const EDIT_KEYS=['roads','buildings','stops','trees','crossings','trafficSigns','signals','streetProps','landscape','railCrossings','spawns','routes'];

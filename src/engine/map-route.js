@@ -135,8 +135,8 @@ function makeLineRoute(data,id,short=false){
  }
  if(stopRows.length<2)throw Error('Málo zastávok '+rel.tags.ref);
  // Start and end are the actual first and last stops, rather than unused relation tails.
- if(rel.tags.ref!=='24'&&rel.tags.ref!=='10'){stopRows=stopRows.map((st,i)=>({...st,time:i===0?0:Math.round((st.s-stopRows[0].s)/8.6/15)*15+i*20}));}
- if(rel.tags.ref==='10')stopRows=stopRows.map((st,i)=>({...st,time:STOP_MINUTES[i]*60||i*90}));
+ if(rel.tags.ref!=='24'&&!['13634389','13634388'].includes(rel.id)){stopRows=stopRows.map((st,i)=>({...st,time:i===0?0:Math.round((st.s-stopRows[0].s)/8.6/15)*15+i*20}));}
+ if(['13634389','13634388'].includes(rel.id))stopRows=stopRows.map((st,i)=>({...st,time:STOP_MINUTES[i]*60||i*90}));
  if(rel.tags.ref==='24'){
  if(short){const station=stopRows.findIndex(st=>st.name==='Vrútky, žel. stanica');if(station<0)throw new Error('Chýba žel. stanica');const outward=stopRows[0].name.includes('Dopravný podnik');stopRows=outward?stopRows.slice(station):stopRows.slice(0,station+1);
  const first=stopRows[0].s,last=stopRows.at(-1).s,trimmed=[];for(const seg of segments){const a=Math.max(first,seg.s),b=Math.min(last,seg.s+seg.len);if(b-a<.02)continue;const l=a-seg.s,m=b-seg.s;trimmed.push({...seg,s:a-first,x:seg.x+seg.tx*l,z:seg.z+seg.tz*l,bx:seg.x+seg.tx*m,bz:seg.z+seg.tz*m,len:b-a});}segments=trimmed;length=last-first;stopRows=stopRows.map(st=>({...st,s:st.s-first}));}
@@ -146,8 +146,7 @@ function makeLineRoute(data,id,short=false){
  return {length,segments,at,project,stops:stopRows,id:rel.id+(short?":short":""),name:rel.tags.name,line:rel.tags.ref,repairs,inferred};
 }
 
-function routeCatalog(data){
- const rows=[
+const LEGACY_ROUTE_GROUPS=[
  ['10','10',['13634389','13634388']],['11','11',['3490195','13629996']],['12','12',['13629994','13629995']],
  ['20','20',['13629989','13629988']],['21','21',['13629992','13629993']],['22','22',['13634387','13634386']],['23','23',['13629991','13629990']],
  ['24','24 · celá trasa',['13634391','13634390']],['24short','24 · krátka',['13634391','13634390'],true],['25','25',['13629987','13629986']],
@@ -157,6 +156,8 @@ function routeCatalog(data){
  ['1','1 · okružná',['13637481']],['2','2 · okružná',['13637480']],['3','3 · okružná',['13637479']],['4','4 · okružná',['13637478']],['5','5 · okružná',['19309789']],['6','6 · okružná',['19306855']],
  ['9-1','9 · spoj 1',['13809543']],['9-3','9 · spoj 3',['13809542']],['9-5','9 · spoj 5',['13809541']]
  ];
+function routeCatalog(data){
+ const rows=LEGACY_ROUTE_GROUPS;
  const present=new Map(data.routes.map(r=>[r.id,r]));
  const catalog=rows.map(([id,label,ids,short])=>({id,label,ids:ids.filter(i=>present.has(i)&&present.get(i).tags['studio:disabled']!=='yes'&&(!present.get(i).tags['studio:catalog']||present.get(i).tags['studio:catalog']===id)),short:!!short})).filter(v=>v.ids.length);
  for(const r of data.routes){if(r.tags['studio:disabled']==='yes'||!r.tags['studio:catalog'])continue;
@@ -164,7 +165,30 @@ function routeCatalog(data){
   if(!v){v={id,label:r.tags.ref||id,ids:[],short:false};catalog.push(v);}
   if(!v.ids.includes(r.id))v.ids.push(r.id);
  }
+ // New relations without an explicit group are assigned by their displayed line.
+ // The existing curated catalog and its short variants keep their legacy identities.
+ for(const r of data.routes){if(r.tags['studio:disabled']==='yes'||r.tags['studio:catalog']||!r.studioEdited||catalog.some(v=>v.ids.includes(r.id)))continue;
+  const id=r.tags.ref;if(!validLineRef(id))continue;let v=catalog.find(c=>c.id===id);if(!v){v={id,label:id,ids:[],short:false};catalog.push(v);}v.ids.push(r.id);
+ }
+ for(const v of catalog){const first=present.get(v.ids[0]);if(first?.tags['studio:catalog']===v.id&&first.tags.ref&&v.id!=='24short')v.label=first.tags.ref===v.id?v.id:first.tags.ref+' · '+v.id;}
  return catalog;
 }
-
-globalThis.MartinRoutes={routeCatalog,makeLineRoute,roadGraph};
+function validLineRef(ref){return typeof ref==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,15}$/.test(ref);}
+function variantShort(v,id){return !!v?.short&&LEGACY_ROUTE_GROUPS.find(a=>a[0]===v.id)?.[2].includes(id);}
+function resolveVariant(v,dir){if(!v)return null;if(v.ids.includes(dir))return dir;if(dir==='forward'||dir===undefined||dir==='')return v.ids[0]||null;if(dir==='reverse')return v.ids[1]||null;return null;}
+function variantKey(v,id){return v.id+':'+id+(variantShort(v,id)?':short':'');}
+function variantQualified(c,v,id){return !!v&&v.ids.includes(id)&&c.variantQualifications?.[variantKey(v,id)]?.passed===true;}
+function migrateVariantQualifications(c,catalog){
+ if(c.variantMigration===1)return c;
+ c.variantQualifications??={};c.variantGroupRewards??={};
+ // The original positional qualifications refer to fixed original relation IDs,
+ // not whatever order survives after editing/removing directions.
+ const mappings=[...LEGACY_ROUTE_GROUPS,...catalog.filter(v=>!LEGACY_ROUTE_GROUPS.some(r=>r[0]===v.id)).map(v=>[v.id,v.label,[...v.ids],v.short])];
+ for(const [id,label,ids,short] of mappings){
+  const q=id==='10'?c:c.qualifications?.[id];if(!q)continue;
+  ids.slice(0,2).forEach((rel,i)=>{const dir=i?'reverse':'forward',best=i?'bestReverse':'bestForward',key=id+':'+rel+(short?':short':'');if(q[dir]||q[best])c.variantQualifications[key]={passed:q[dir]===true,best:Number(q[best])||0};});
+  if(q.forward&&(ids.length===1||q.reverse))c.variantGroupRewards[id]=true;
+ }
+ c.variantMigration=1;return c;
+}
+globalThis.MartinRoutes={routeCatalog,makeLineRoute,roadGraph,validLineRef,variantShort,resolveVariant,variantKey,variantQualified,migrateVariantQualifications};
