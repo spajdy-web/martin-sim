@@ -4,6 +4,26 @@ const T=THREE,PI=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const J=-1.60,G=.56,F=.94,dimensions={length:16.5,width:2.5,height:3.04,floor:F,axles:[5.79,.39,-5.81],wheelbases:[5.4,6.2],pivot:J,gap:G*2};
 const doors=[{id:1,z:7.13,w:1.28},{id:2,z:2.95,w:1.28},{id:3,z:-2.84,w:1.28},{id:4,z:-7.13,w:1.28}];
 const configs={'280.08':{seatCount:37,doors:[0,1,2,3],gearbox:'Csepel ZF S6-90U-734'},'280.10':{seatCount:57,doors:[0,2],gearbox:'Csepel ZF S6-90U-734'}};
+// 024: fixed-body mounting geometry in the model's own +Z-forward frame.
+const mirrorMounts24={"-1":[[1.25,2.0,6.989999999999999],[0.2,0,0.01],[0.14,-0.02,0],22,-0.09],"1":[[-1.25,2.16,7.83],[-0.32,0.03,0.08],[-0.21,0,0.05],28,-0.11]};
+function mirrorProfile24(side){const [a,b,c,f,p]=mirrorMounts24[side];return [[-a[0],a[1],0.39-a[2]],[-b[0],b[1],-b[2]],[-c[0],c[1],-c[2]],f,p]}
+function addMirrors24(root){
+ const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:0xaeb4b6,roughness:.43,metalness:.65}),glass=new T.MeshStandardMaterial({color:0x91abb3,metalness:.22,roughness:.24});
+ const eye=new T.Vector3(...[-0.69, 2.16, -6.3]),flip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI);
+ function box(p,name,pos,size,mat){const m=new T.Mesh(new T.BoxGeometry(...size),mat);m.name=name;m.position.fromArray(pos);p.add(m);return m}
+ function link(p,a,b){const d=b.clone().sub(a);if(d.length()<.001)return;const m=box(p,'arm',a.clone().add(b).multiplyScalar(.5).toArray(),[d.length()+.025,.028,.028],metal);m.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),d.normalize())}
+ for(const side of [-1,1]){
+  const [a,b,c,f,p]=mirrorMounts24[side],g=new T.Group();g.name='Mirror_'+side;g.position.fromArray(a);root.add(g);box(g,'mount',[0,0,0],[.105,.122,.11],dark);
+  const el=new T.Vector3(...b),tip=el.clone().add(new T.Vector3(c[0],0,c[2])),head=el.clone().add(new T.Vector3(...c));link(g,new T.Vector3(),el);link(g,el,tip);link(g,tip,head);
+  const h=new T.Group();h.name='Mirror_head';h.position.copy(head);g.add(h);
+  const center=g.position.clone().add(head).applyQuaternion(flip);center.z+=0.39;
+  const half=Math.tan(f*Math.PI/360),out=half*.65-Math.max(.10,Math.abs(center.x)-1.25)/8;
+  const n=eye.clone().sub(center).normalize().add(new T.Vector3(side*out,p,1).normalize()).normalize().applyQuaternion(flip);
+  h.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(n,new T.Vector3(),new T.Vector3(0,1,0)));
+  box(h,'housing',[0,0,0],[.17,.29,.078],dark);box(h,'glass',[0,0,.042],[.153,.269,.009],glass);
+ }
+ root.userData.mirrorMounts24=mirrorMounts24;
+}
 function make(lod=0,variant='280.08'){
 const hi=lod===0,med=lod<=1,fine=lod<=2,seg=[24,12,8,6][lod],steps=[5,2,1,1][lod],cfg=configs[variant]||configs['280.08'];
 const root=new T.Group();root.name='Ikarus_'+variant+'_LOD'+lod;
@@ -120,7 +140,7 @@ for(const part of bodyParts){
  if(med){const tab=group('PaperBoards',front);
  for(let side of [false,true]){let ma=mat(side?'PaperSide':'PaperFront',0xffffff,.88,0,{map:canvasTex(side?'Direction':'Route',side?768:256,256,(c,w,h)=>{c.fillStyle='#edc746';c.fillRect(0,0,w,h);c.fillStyle='#151309';c.textAlign='center';c.textBaseline='middle';c.font='bold 188px serif';c.fillText('10',124,132);if(side){c.font='bold 72px serif';c.fillText('VRÚTKY',495,85,470);c.font='bold 55px serif';c.fillText('Žel. stanica',495,173,470)}})});let o=m(tab,new T.PlaneGeometry(side?.86:.29,.29),ma,side?-1.226:-.72,1.76,side?5.68:8.035,ma.name);if(side)o.rotation.y=-PI/2;}
  }
- if(fine){for(let s of [-1,1]){let xx=s*.55;let pivot=group('Wiper_'+s,body);pivot.position.set(xx,1.61,8.167);rod(pivot,[0,0,0],[s*.23,.66,.005],.009,black);rod(pivot,[s*.23,.46,.014],[s*.21,.92,.014],.014,black);control['wiper'+s]=pivot;let g=group('Mirror_'+s,body);rod(g,[s*1.12,2.62,8.04],[s*1.37,2.46,8.14],.022,black);box(g,s*1.34,2.34,8.14,.15,.29,.09,black,.021,'Mirror_housing');box(g,s*1.34,2.34,8.09,.13,.25,.012,chrome,.012,'Mirror_glass')}}
+ if(fine){for(let s of [-1,1]){let xx=s*.55;let pivot=group('Wiper_'+s,body);pivot.position.set(xx,1.61,8.167);rod(pivot,[0,0,0],[s*.23,.66,.005],.009,black);rod(pivot,[s*.23,.46,.014],[s*.21,.92,.014],.014,black);control['wiper'+s]=pivot}}
  }
  // Each door has two pairs with independent hinges; four long glazed folding leaves.
  for(let d of activeDoors.filter(d=>d.z>part.a&&d.z<part.b)){
@@ -237,6 +257,7 @@ if(med){
 batch(root); // joint dynamic meshes each use distinct material and aren't merged with other mesh siblings.
 cleanGeometry(root);
 root.userData={dimensions,variant,seatCount:control.seats.length,prototypeSeatCount:cfg.seatCount,doorSlots:cfg.doors,doorLeaves:cfg.doors.map(()=>4),lod,forward:'+Z',up:'+Y',right:'-X',left:'+X',maxPreviewYaw:35,maxPreviewPitch:4,gearbox:cfg.gearbox};
+addMirrors24(root);
 let counts={triangles:0,meshes:0,vertices:0};root.traverse(o=>{if(o.isMesh){counts.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;counts.vertices+=o.geometry.attributes.position.count;counts.meshes++}});
 function apply(s){paint.color.setHex(s.livery===1?0x235b91:0x82292f);cream.color.setHex(0xe4e1d3);for(let [i,pairs] of control.doors.entries()){if(!pairs)continue;for(let p of pairs){let ang=(s.doorPos?.[i]||0)*PI*.465;p.pivot.rotation.y=p.d*ang;p.child.rotation.y=-2*p.d*ang}}
  articulate(s.yaw||0,s.pitch||0);for(let a of control.steer)a.rotation.y=-(s.steer||0)*.43;
@@ -252,5 +273,5 @@ function apply(s){paint.color.setHex(s.livery===1?0x235b91:0x82292f);cream.color
 }
 return {root,control,counts,apply,articulate,luminous,material:{cream,paint}};
 }
-return {make,dimensions,configs,doors};
+return {make,dimensions,configs,doors,mirrorProfile24};
 })();
