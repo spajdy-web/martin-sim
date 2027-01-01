@@ -1,8 +1,9 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.10.025';
+export const VERSION='0.11.000';
 export function releaseURL(path,revision=VERSION){const u=new URL(path,ROOT);u.searchParams.set('v',revision);return u;}
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
-export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:{roads:{},buildings:{},stops:{}},assets:[],placements:[]});
+export const EDIT_KEYS=['roads','buildings','stops','trees','crossings','trafficSigns','signals','streetProps','landscape','railCrossings','spawns','routes'];
+export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:Object.fromEntries(EDIT_KEYS.map(k=>[k,{}])),assets:[],placements:[]});
 const DB='martin-sim-studio-v1';
 function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 async function io(key,value){const db=await openDB();try{return await new Promise((ok,no)=>{const tx=db.transaction('files',value===undefined?'readonly':'readwrite'),st=tx.objectStore('files'),r=value===undefined?st.get(key):st.put(value,key);tx.oncomplete=()=>ok(r.result);tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}finally{db.close()}}
@@ -14,10 +15,16 @@ export function validateProject(raw){
   for(const [id,row] of Object.entries(raw.edits?.[k]||{})){
    if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error('Neplatné ID mapy');
    if(row===null){p.edits[k][id]=null;continue}
-   const points=k==='stops'?[row.p]:row.p;
-   if(!Array.isArray(points)||points.length<(k==='buildings'?3:k==='roads'?2:1)||points.length>20000||!points.every(pt=>Array.isArray(pt)&&pt.length===2&&pt.every(v=>Number.isFinite(v)&&Math.abs(v)<100000)))throw Error('Neplatné súradnice '+id);
+   const pointKeys=['stops','trees','crossings','trafficSigns','signals','streetProps','railCrossings','spawns'];
+   const tags=Object.fromEntries(Object.entries(row.tags||{}).filter(([a,b])=>typeof b==='string'&&a.length<100).map(([a,b])=>[a,b.slice(0,2000)]));
+   if(k==='routes'){
+    if(!Array.isArray(row.members)||row.members.length>20000||!row.members.every(m=>['n','w'].includes(m.type)&&typeof m.ref==='string'&&typeof m.role==='string'))throw Error('Neplatná trasa '+id);
+    p.edits[k][id]={id,tags,members:row.members.map(m=>({type:m.type,ref:m.ref,role:m.role}))};continue;
+   }
+   const points=pointKeys.includes(k)?[row.p]:row.p;
+   if(!Array.isArray(points)||points.length<(pointKeys.includes(k)?1:k==='buildings'||k==='landscape'&&row.kind==='land'?3:2)||points.length>20000||!points.every(pt=>Array.isArray(pt)&&pt.length===2&&pt.every(v=>Number.isFinite(v)&&Math.abs(v)<100000)))throw Error('Neplatné súradnice '+id);
    if(k==='roads'&&(!Array.isArray(row.n)||row.n.length!==points.length||!row.n.every(n=>typeof n==='string')))throw Error('Neplatná topológia '+id);
-   p.edits[k][id]={id,p:row.p,tags:Object.fromEntries(Object.entries(row.tags||{}).filter(([a,b])=>typeof b==='string'&&a.length<100).map(([a,b])=>[a,b.slice(0,500)])),...(k==='roads'?{n:row.n}:k==='stops'?{type:row.type==='way'?'way':'node'}:{})};
+   p.edits[k][id]={id,p:row.p,tags,...(k==='roads'?{n:row.n}:k==='stops'?{type:row.type==='way'?'way':'node'}:k==='landscape'?{kind:['land','rail','barrier','path','waterline'].includes(row.kind)?row.kind:'land'}:{})};
   }
  }
  const ids=new Set();
@@ -40,7 +47,7 @@ export async function resetProject(){await io('project',null);return getProject(
 export async function saveProject(p){const v=validateProject(p);await io('project',v);return v}
 export async function putAsset(id,file,revision){await io('asset:'+id,{file,revision})}
 export async function getAsset(a){let value;try{value=await io('asset:'+a.id)}catch{}if(value?.file instanceof Blob&&value.revision===a.revision)return value.file;const r=await fetch(releaseURL(a.file,a.revision));if(!r.ok)throw Error('Chýba model '+a.name);return await r.blob()}
-export const MAP_KEYS=['metadata','roads','buildings','stops','routes','trees','crossings','signals','landscape','streetProps','parkingAreas','fuelAreas','businesses','trafficSigns','railCrossings','specialPOIs','specialAreas'];
+export const MAP_KEYS=['metadata','roads','buildings','stops','routes','trees','crossings','signals','landscape','streetProps','parkingAreas','fuelAreas','businesses','trafficSigns','railCrossings','specialPOIs','specialAreas','spawns'];
 export async function readMap(keys=MAP_KEYS){return Object.fromEntries(await Promise.all(keys.map(async k=>{const r=await fetch(releaseURL('data/map/'+k+'.json'));if(!r.ok)throw Error('Chýba mapa '+k);return [k,await r.json()]})))}
 export function applyEdits(map,p){for(const [k,changes] of Object.entries(p.edits)){if(!map[k])continue;const rows=new Map(map[k].map(a=>[a.id,a]));for(const [id,row] of Object.entries(changes))row?rows.set(id,row):rows.delete(id);map[k]=[...rows.values()]}return map}
 export function download(data,name,type='application/json'){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}

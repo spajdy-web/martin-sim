@@ -39,30 +39,6 @@ function trafficSignalPhase(c,time){const local=((time+(Number(c.group.id)%17||0
 const routeRoadCache=new WeakMap();
 function busRouteRoads(data){if(!routeRoadCache.has(data)){const ids=new Set();for(const route of data.routes||[])if(/^\d{1,2}$/.test(route.tags.ref||'')&&route.tags.route==='bus')for(const m of route.members)if(m.type==='w'&&!m.role)ids.add(m.ref);routeRoadCache.set(data,ids);}return routeRoadCache.get(data);}
 function stopKey(name){return String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
-const VRUTKY_WIDE=new Set(['1017791186','1017855246']);
-function roadProfile(tags,busRoute=false,wayId=null){
- const hw=tags.highway,reverse=tags.oneway==='-1',one=['yes','1','-1','true'].includes(tags.oneway)||tags.junction==='roundabout'||(hw==='motorway'&&tags.oneway!=='no');
- const count=t=>t?t.split('|').length:0,turnF=tags['turn:lanes:forward']||'',turnB=tags['turn:lanes:backward']||'',turnO=tags['turn:lanes']||'';
- const both=one?0:Math.min(1,Math.round(numeric(tags['lanes:both_ways'])));
- const guessed=one?Math.max(1,count(turnO)):['service','track','pedestrian','living_street'].includes(hw)?((numeric(tags.width)>=5.5||busRoute&&hw==='service'&&!tags.lanes&&!tags.service)?2:1):2;
- const taggedF=Math.round(numeric(tags['lanes:forward'],count(turnF))),taggedB=Math.round(numeric(tags['lanes:backward'],count(turnB)));
- let lanes=clamp(Math.round(numeric(tags.lanes,taggedF+taggedB+both||guessed)),1,8);
- if(!one&&!['service','track','pedestrian','living_street'].includes(hw))lanes=Math.max(2,lanes);
- let forward=one?(reverse?0:lanes):lanes===1?1:clamp(taggedF||lanes-taggedB-both||(Math.ceil(lanes/2)),1,Math.max(1,lanes-both-1));
- if(!one&&!taggedF&&!taggedB)forward=lanes===1?1:Math.ceil((lanes-both)/2);
- const backward=one?(reverse?lanes:0):lanes===1?1:lanes-forward-both;
- const minor=['service','track','pedestrian','living_street'].includes(hw);
- const desired=minor&&!busRoute?3.0:3.5;
- // Respect explicitly narrow streets, but bus routes and ordinary roads retain a usable minimum.
- const minimum=minor&&!busRoute?2.75:3.5;
- const singleShared=busRoute&&lanes===1&&!one;
- const width=clamp(Math.max(lanes*minimum+2*ROAD_EDGE,numeric(tags.width,lanes*desired+2*ROAD_EDGE),singleShared?4.8:0,VRUTKY_WIDE.has(wayId)?8.4:0),3.25,36);
- const laneWidth=(width-2*ROAD_EDGE)/lanes;
- const explicitSidewalk=tags.sidewalk, walk=!['motorway','motorway_link','trunk','trunk_link','service','track','pedestrian','living_street'].includes(hw);
- return {placement:tags.placement||'',roundabout:tags.junction==='roundabout',passing:tags.overtaking!=='no'&&tags['overtaking:forward']!=='no'&&tags['overtaking:backward']!=='no',width,lanes,laneWidth,minLaneWidth:minimum,busRoute,forward,backward,both,one,reverse,hw,turnF:(one&&!reverse?turnO||turnF:turnF).split('|'),turnB:(one&&reverse?turnO||turnB:turnB).split('|'),sidewalkL:explicitSidewalk==='both'||explicitSidewalk==='left'||(!explicitSidewalk&&walk),sidewalkR:explicitSidewalk==='both'||explicitSidewalk==='right'||(!explicitSidewalk&&walk),surface:tags.surface||'asphalt',maxspeed:tags.maxspeed||'',name:tags.name||tags.ref||'',lit:tags.lit||'',restricted:tags.access==='private'||tags.access==='no',level:parseInt(tags.layer||0)||0};
-}
-function laneCenter(r,dir=1,index=0){if(r.lanes===1)return 0;return dir*(r.width/2-ROAD_EDGE-r.laneWidth*(index+.5));}
-function laneDivider(r,i){return -r.width/2+ROAD_EDGE+r.laneWidth*i;}
 // Reusable road cross-sections, connected by topology rather than individual OSM ways.
 // A socket describes physical outer edges and direction divider in metres.
 function roadModules(roads,stops=[]){
@@ -117,7 +93,7 @@ function roadModules(roads,stops=[]){
   const affected=c.rows.filter(q=>q.s+q.r.len>=center-30&&q.s<=center+30);
   if(affected.some(q=>(q.r.joinA||q.r.joinB)&&Math.abs(q.s-center)<16))continue;
   const bay={c,center,sg,id:st.id};bays.push(bay);
-  const narrow=affected.reduce((a,b)=>a.r.lanes<=b.r.lanes?a:b),stable=nominal(narrow.r,narrow.dir),keepThrough=affected.every(q=>q.r.one&&q.r.hw===r.hw);
+  const narrow=affected.reduce((a,b)=>a.r.lanes<=b.r.lanes?a:b),stable=nominal(narrow.r,narrow.dir),keepThrough=affected.every(q=>q.r.one&&q.r.hw===r.hw&&!q.r.customWidths);
   if(keepThrough)for(const q of affected){const a=q.r,N=Math.max(1,Math.ceil(a.len/2)),old=a.moduleProfile,nom=q.dir===1?stable:[-stable[1],-stable[0],-stable[2]];a.moduleProfile=Array.from({length:N+1},(_,j)=>{const s=q.s+(q.dir===1?j/N:1-j/N)*a.len,w=ss((30-Math.abs(s-center))/17),p=sampleModule(old,a,j/N*a.len);return p.map((v,i)=>v+(nom[i]-v)*w);});
    if(q.s<center+13&&q.s+a.len>center-13&&a.lanes!==narrow.r.lanes){a.lanes=narrow.r.lanes;a.width=narrow.r.width;a.laneWidth=narrow.r.laneWidth;a.forward=a.reverse?0:a.lanes;a.backward=a.reverse?a.lanes:0;a.turnF=[];a.turnB=[];a.moduleBayThrough=true;}
   }
@@ -427,7 +403,7 @@ function buildMapWorld(data,scene){
  }
  // Use mapped control nodes and approach directions. Signal phases are simulated, not the actual controller plan.
  const controls=[],signalGroups=[];
- for(const raw of data.trafficSigns||[]){const tg=raw.tags,kind=tg.highway==='traffic_signals'?'signal':tg.highway==='stop'?'stop':tg.highway==='give_way'?'yield':null;if(!kind)continue;
+ for(const raw of data.trafficSigns||[]){const tg=raw.tags,kind=tg.highway==='traffic_signals'?'signal':tg.highway==='stop'?'stop':tg.highway==='give_way'?'yield':['priority','endpriority','speed','crosswalk'].includes(tg['studio:sign'])?tg['studio:sign']:null;if(!kind)continue;
   const [x,z]=raw.p,n=nearest(x,z,12);if(!n)continue;const dirTag=tg['traffic_signals:direction']||tg.direction;
   let candidates=ends.get(raw.id)||[];let dirs=dirTag==='forward'?[1]:dirTag==='backward'?[-1]:n.road.one?[n.road.reverse?-1:1]:[1,-1];
   if(kind!=='signal'&&!dirTag&&!n.road.one){const along=(x-n.road.ax)*n.road.dx+(z-n.road.az)*n.road.dz,wd=n.road.wayD+along;let f=Infinity,b=Infinity;for(const t of nearby(x,z,60))for(const r of t.roads){if(r.way!==n.road.way)continue;for(const [flag,d] of [[r.joinA,r.wayD],[r.joinB,r.wayD+r.len]])if(flag){const q=d-wd;if(q>1.0)f=Math.min(f,q);if(q< -1.0)b=Math.min(b,-q);}}dirs=f<40&&f+4<b?[1]:b<40&&b+4<f?[-1]:[];}
@@ -438,11 +414,11 @@ function buildMapWorld(data,scene){
    // For signals mapped at the actual crossing, shift the stop line back onto its approach.
    const setback=(dir===1?chosen.joinB&&along>chosen.len-2:chosen.joinA&&along<2)?Math.min(5,chosen.width*.6):.8;
    const xx=x-fx*setback,zz=z-fz*setback,side=chosen.width/2+.63;
-   const c={id:raw.id+':'+dir+':'+chosen.way,kind,x:xx,z:zz,fx,fz,dir,road:chosen,signX:null,signZ:null,width:chosen.width,axis:0,group:null};
+   const c={id:raw.id+':'+dir+':'+chosen.way,kind,x:xx,z:zz,fx,fz,dir,road:chosen,signX:null,signZ:null,width:chosen.width,axis:0,group:null,laneTags:kind==='speed'?[tg.maxspeed||'50']:undefined};
    // A post must clear the union of ALL road surfaces at this elevation, not only its own road.
    for(const setback0 of [0,2,4,7,10,14,18,24]){for(const extra of [0,.45,1.1,2.1,3.8,5.5]){const px=xx-fx*setback0-fz*(side+extra),pz=zz-fz*setback0+fx*(side+extra);if(drivableAt(px,pz,roadY(chosen,along)+.27)<-.28&&!nearby(px,pz,30).some(t=>t.buildings.some(b=>pointInPolygon(px,pz,b.pts)))){c.signX=px;c.signZ=pz;break;}}if(c.signX!==null)break;}
    if(c.signX===null&&kind!=='signal')continue;
-   if(kind==='signal'){let g=signalGroups.find(g=>Math.hypot(g.x-x,g.z-z)<48);if(!g){g={x,z,fx,fz,id:raw.id,rank:roadRank(chosen)};signalGroups.push(g);}else if(roadRank(chosen)>g.rank){g.fx=fx;g.fz=fz;g.rank=roadRank(chosen);}c.group=g;}
+   if(kind==='signal'){let g=signalGroups.find(g=>tg['studio:group']?g.manual===tg['studio:group']:!g.manual&&Math.hypot(g.x-x,g.z-z)<48);if(!g){g={x,z,fx,fz,id:raw.id,manual:tg['studio:group']||'',rank:roadRank(chosen)};signalGroups.push(g);}else if(roadRank(chosen)>g.rank){g.fx=fx;g.fz=fz;g.rank=roadRank(chosen);}c.group=g;c.manualAxis=tg['studio:phase']==='0'?0:tg['studio:phase']==='1'?1:null;}
    if(!controls.some(a=>a.kind===kind&&Math.hypot(a.x-xx,a.z-zz)<2&&a.fx*fx+a.fz*fz>.94)){controls.push(c);tile(tileIndex(xx),tileIndex(zz)).controls.push(c);}
   }
  }
@@ -468,7 +444,7 @@ function buildMapWorld(data,scene){
  }
  let railController=null;function setRailController(fn){railController=fn;}
  function railState(a,time){if(railController)return railController(a,time);if(!a.lights&&!a.barrier)return 'open';const t=((time+Number(a.id)%89)%115+115)%115;return t<8?'warning':t<38?'closed':t<43?'opening':'open';}
- for(const c of controls)if(c.group)c.axis=Math.abs(c.fx*c.group.fx+c.fz*c.group.fz)>.70?0:1;
+ for(const c of controls)if(c.group)c.axis=c.manualAxis??(Math.abs(c.fx*c.group.fx+c.fz*c.group.fz)>.70?0:1);
  function signalState(c,time){if(c.kind==='rail')return railState(c.crossing,time)==='open'?'green':'red';if(c.kind!=='signal')return null;return trafficSignalPhase(c,time).state;}
  function controlAhead(x,z,fx,fz,range=45,preferY=null){let best=null;for(const t of nearby(x,z,range+10))for(const c of t.controls){if(!['signal','rail','yield','stop'].includes(c.kind))continue;if(c.fx*fx+c.fz*fz<.83)continue;const dx=c.x-x,dz=c.z-z,d=dx*fx+dz*fz,lat=fz*dx-fx*dz;if(d<-.45||d>range||Math.abs(lat)>c.width/2+.7||!c.road.one&&c.road.lanes>1&&lat<-.25)continue;if(preferY!==null&&Math.abs((c.surfaceY??=surfaceAt(c.x,c.z,null,c.road.way))-preferY)>2.1)continue;if(!best||d<best.distance)best={control:c,distance:d};}return best;}
  function updateSignals(time){for(const v of loaded.values()){for(const item of v.group.userData.signalDisplays||[]){const raw=trafficSignalPhase(item.c,time),phase=item.ped?{...raw,red:!(raw.state==='red'&&raw.seconds>5&&raw.seconds<30),green:raw.state==='red'&&raw.seconds>5&&raw.seconds<30,amber:false}:raw;for(const [k,m] of Object.entries(item.lamps)){const color=({red:0xff3129,amber:0xffc42c,green:0x39e66e}[k]);m.material.color.setHex(phase[k]?color:({red:0x552522,amber:0x554920,green:0x224b2e}[k]));if(item.hoods?.[k])item.hoods[k].material.color.setHex(phase[k]?color:0x262b29).multiplyScalar(phase[k]?.32:1);if(item.glows?.[k])item.glows[k].visible=phase[k]&&typeof localGlowEnabled!=='undefined'&&localGlowEnabled;}if(item.timer){const label=phase.state==='green'&&phase.green?'g'+phase.seconds:phase.state==='red'?'r'+phase.seconds:'';if(label!==item.last){item.last=label;const ctx=item.timer.cv.getContext('2d');ctx.fillStyle='#192322';ctx.fillRect(0,0,96,64);if(label){ctx.fillStyle=label[0]==='g'?'#39e66e':'#ff3129';const digits=['ab cdef'.replace(/ /g,''),'bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];const seg={a:[8,5,21,5],b:[27,10,5,19],c:[27,34,5,19],d:[8,54,21,5],e:[3,34,5,19],f:[3,10,5,19],g:[8,30,21,5]};for(const [i,d] of String(phase.seconds).padStart(2,'0').split('').entries())for(const k of digits[+d]){const v=seg[k];ctx.fillRect(15+i*39+v[0],v[1],v[2],v[3]);}}item.timer.tex.needsUpdate=true;}}}for(const item of v.group.userData.railDisplays||[]){const state=railState(item.c.crossing,time),closed=state==='closed'||state==='opening';if(item.arm)item.arm.rotation.z=closed?0:-Math.PI/2;item.lamps.forEach((m,i)=>m.material.color.setHex(state!=='open'&&Math.floor(time*2.7)%2===i?0xff302a:0x502322));}}}
@@ -592,6 +568,8 @@ function buildMapWorld(data,scene){
   const main=evaluate(a);if(!a.alternative||main.ok)return main;const other=evaluate(a.alternative);return other.ok||other.quality>main.quality?other:main;}
  function stationNear(x,z,range=450){let best=null,dd=range*range;for(const t of nearby(x,z,range))for(let a of t.stopAssets){const d=(a.x-x)**2+(a.z-z)**2;if(d<dd){dd=d;best={id:a.st.id,name:a.name,distance:Math.sqrt(d),x:a.x,z:a.z,weight:a.demandWeight};}}return best;}
  function spawn(name){
+  const manual=(data.spawns||[]).find(a=>'studio:'+a.id===name);if(manual){const [x,z]=manual.p;return {x,z,yaw:(Number(manual.tags.yaw)||0)*Math.PI/180,stop:manual.tags.name||'Editor',road:'Editor'};}
+
   let st=data.stops.find(s=>stopKey(s.tags.name)===stopKey(name))||data.stops.find(s=>(s.tags.name||'').toLowerCase().includes(name.toLowerCase()));
   const desired=st?.p||[0,0];
   let p=nearest(desired[0],desired[1],280);if(!p)throw new Error('Štartovací cestný úsek sa nenašiel.');
@@ -794,7 +772,7 @@ function buildMapWorld(data,scene){
    if(r.len<3||['track','service','pedestrian','living_street'].includes(r.hw))continue;
    if(MAJOR.has(r.hw)){for(const sign of [-1,1]){const e=sign*(half-.13);if(!r.bayProfile)clippedStrip(rb,r,start,end,e-.04,e+.04,.30,0xe8e9df,true);else for(let l=start;l<end;l+=2){const m=Math.min(end,l+2),bay=sampleModule(r.bayProfile,r,(l+m)/2)[sign>0?1:0];if(bay>.35){const e=sign*half;segQuad(rb,r,l,m,e,e+sign*.08,.32,0xe8e9df);if(bay>1&&Math.floor((r.wayD+l)/3)%2===0)segQuad(rb,r,l,m,sign*(half-.34),sign*(half-.26),.32,0xe8e9df);}else clippedStrip(rb,r,l,m,e-.04,e+.04,.30,0xe8e9df,true);}}}
    for(let lane=1;lane<r.lanes;lane++){const off=laneDivider(r,lane),opposing=!r.one&&(lane===r.backward||r.both&&lane===r.backward+1);
-    let gap=opposing?8:6,dash=opposing?3.5:2.1,phase=((r.moduleDir===-1?-(r.moduleS+r.len)-dash:r.moduleS??r.wayD)%gap+gap)%gap;for(let d=-phase;d<end;d+=gap){const a=Math.max(start,d),b=Math.min(end,d+dash),mid=(a+b)/2,offset=roadO(r,mid,off),left=roadO(r,mid,-half),right=roadO(r,mid,half);if(Math.min(offset-left,right-offset)<.12)continue;clippedStrip(rb,r,a,b,off-.045,off+.045,.31,0xeff0e5,true);}
+    const style=r.markings?.[lane-1];if(style==='none')continue;if(style==='solid'){clippedStrip(rb,r,start,end,off-.045,off+.045,.31,0xeff0e5,true);continue;}let gap=opposing?8:6,dash=opposing?3.5:2.1,phase=((r.moduleDir===-1?-(r.moduleS+r.len)-dash:r.moduleS??r.wayD)%gap+gap)%gap;for(let d=-phase;d<end;d+=gap){const a=Math.max(start,d),b=Math.min(end,d+dash),mid=(a+b)/2,offset=roadO(r,mid,off),left=roadO(r,mid,-half),right=roadO(r,mid,half);if(Math.min(offset-left,right-offset)<.12)continue;clippedStrip(rb,r,a,b,off-.045,off+.045,.31,0xeff0e5,true);}
    }
    if(detail&&r.len>8){for(const dir of [1,-1]){const n=dir===1?r.forward:r.backward,turns=dir===1?r.turnF:r.turnB;if(r.one&&dir===(r.reverse?1:-1)||!turns.some(Boolean))continue;for(let l=13-(r.wayD%24);l<r.len-4;l+=24){if(l<start+3||l>end-3||roadHalf(r,l)<half-.5)continue;for(let i=0;i<Math.min(n,turns.length);i++){const type=turns[turns.length-1-i];if(!type||type==='none')continue;roadArrow(rb,r,l,laneCenter(r,dir,i),dir,type);}}}
     if((hash(r.way)+Math.floor(r.wayD/70))%4===0&&!r.raised){const l=r.len*.43,o=laneCenter(r,1)*.75,x=r.ax+r.dx*l-r.dz*o,z=r.az+r.dz*l+r.dx*o;disk(rb,x,z,.36,.318,0x41494a,surfaceBase(r,l,o));disk(rb,x,z,.27,.325,0x626968,surfaceBase(r,l,o));for(let k=-.14;k<=.14;k+=.14)segQuad(rb,r,l-.18,l+.18,o+k-.018,o+k+.018,.331,0x42494a);}}
@@ -976,7 +954,12 @@ function buildMapWorld(data,scene){
   }
   waitingPeople(g,t,detail);
   if(detail)for(const prop of t.props){yield;const [x,z]=prop.p,y=terrain.at(x,z),tag=prop.tags;
-   if(tag.highway==='street_lamp'){/* Lamp network is generated in grouped road corridors above. */}
+   if(tag.highway==='street_lamp'&&tag['studio:lamp']){const h=clamp(numeric(tag.height,6),3,12),rot=(Number(tag.direction)||0)*Math.PI/180,arm=tag['studio:lamp']==='historic'?.65:tag['studio:lamp']==='arterial'?1.9:1.15,dx=Math.sin(rot),dz=-Math.cos(rot),ex=x+dx*arm,ez=z+dz*arm,base=groundMeshHeight(x,z),col=0x77817e;
+    const pole=(ax,az,ay,bx,bz,by,w)=>{lampBatch.quad([ax-w,ay,az],[ax+w,ay,az],[bx+w,by,bz],[bx-w,by,bz],col);lampBatch.quad([ax,ay,az-w],[ax,ay,az+w],[bx,by,bz+w],[bx,by,bz-w],col);};
+    pole(x,z,base,x,z,base+h,.055);pole(x,z,base+h-.2,ex,ez,base+h,.045);
+    lampBatch.quad([ex-.30,base+h,ez-.16],[ex+.30,base+h,ez-.16],[ex+.30,base+h,ez+.16],[ex-.30,base+h,ez+.16],col);
+    (g.userData.poles17??=[]).push({x,z,y:base});if(lampGlows){const c=tag['studio:lamp']==='historic'?0xffba70:0xffe6bc,R=5,pt=(a,b)=>[ex+a,groundMeshHeight(ex+a,ez+b)+.05,ez+b];lampGlows.quad(pt(-R,-R),pt(R,-R),pt(R,R),pt(-R,R),c);lampGlows.quad([ex-.45,base+h-.4,ez],[ex+.45,base+h-.4,ez],[ex+.45,base+h+.4,ez],[ex-.45,base+h+.4,ez],c);}
+   }
    else if(tag.amenity==='fountain'){disk(db,x,z,2.0,.13,0xb0b5ac);disk(db,x,z,1.72,.17,0x6a9da9);}
    else if(tag.amenity==='bench'){db.quad([x-.8,y+.48,z-.23],[x+.8,y+.48,z-.23],[x+.8,y+.48,z+.23],[x-.8,y+.48,z+.23],0x9e8058);db.quad([x-.8,y+.48,z+.23],[x+.8,y+.48,z+.23],[x+.8,y+.92,z+.23],[x-.8,y+.92,z+.23],0x9e8058);}
    else if(tag.leisure==='playground'){disk(db,x,z,1.8,.12,0xcdb57f);for(const off of [-1,1]){db.quad([x+off-.06,y,z],[x+off+.06,y,z],[x+off+.06,y+1.6,z],[x+off-.06,y+1.6,z],0xb3654e);}db.quad([x-1.05,y+1.55,z],[x+1.05,y+1.55,z],[x+1.05,y+1.68,z],[x-1.05,y+1.68,z],0x508796);}
@@ -995,7 +978,7 @@ function buildMapWorld(data,scene){
   return false;
  }
  function* plantSteps(t){if(t.plants)return t.plants;const plants=[],grid=new Set(),rng=seededRandom(sceneryHash(key(t.i,t.j))),x0=t.i*OSM_TILE,z0=t.j*OSM_TILE,local=nearby(x0+120,z0+120,210),bs=local.flatMap(t=>t.buildings);
-  const add=(x,z,h,r,kind,seed,mapped=false)=>{const q=Math.round(x/4)+','+Math.round(z/4);if(grid.has(q)||plantForbidden(x,z,r,local)||parkingAt(x,z)||t.fuel.some(a=>Math.hypot(x-a.x,z-a.z)<14))return;if(!mapped){if(industryAt(x,z))return;if(t.land.some(a=>a.tags.natural==='water'&&x>=a.bounds[0]&&x<=a.bounds[2]&&z>=a.bounds[1]&&z<=a.bounds[3]&&pointInPolygon(x,z,a.p)))return;const n=nearest(x,z,22);if(n&&Math.sqrt(n.d)<n.road.width/2+r*.45+1.8)return;if(bs.some(b=>x>=b.bounds[0]-1&&x<=b.bounds[2]+1&&z>=b.bounds[1]-1&&z<=b.bounds[3]+1&&pointInPolygon(x,z,b.pts)))return;if(t.stopAssets.some(a=>Math.hypot(x-a.x,z-a.z)<5))return;}grid.add(q);plants.push({x,z,h,r,kind,seed,mapped});};
+  const add=(x,z,h,r,kind,seed,mapped=false)=>{const q=Math.round(x/4)+','+Math.round(z/4);if(grid.has(q)||plantForbidden(x,z,r,local)||parkingAt(x,z)||t.fuel.some(a=>Math.hypot(x-a.x,z-a.z)<14))return;if(!mapped){if(t.land.some(a=>a.tags['studio:no_vegetation']==='yes'&&pointInPolygon(x,z,a.p)))return;if(industryAt(x,z))return;if(t.land.some(a=>a.tags.natural==='water'&&x>=a.bounds[0]&&x<=a.bounds[2]&&z>=a.bounds[1]&&z<=a.bounds[3]&&pointInPolygon(x,z,a.p)))return;const n=nearest(x,z,22);if(n&&Math.sqrt(n.d)<n.road.width/2+r*.45+1.8)return;if(bs.some(b=>x>=b.bounds[0]-1&&x<=b.bounds[2]+1&&z>=b.bounds[1]-1&&z<=b.bounds[3]+1&&pointInPolygon(x,z,b.pts)))return;if(t.stopAssets.some(a=>Math.hypot(x-a.x,z-a.z)<5))return;}grid.add(q);plants.push({x,z,h,r,kind,seed,mapped});};
   for(const a of t.trees){yield;const [x,z]=a.p,seed=sceneryHash(a.id),h=clamp(numeric(a.tags.height,5+seed%8),3,18);add(x,z,h,clamp(numeric(a.tags.diameter_crown,h*.65)/2,1.2,5.5),/betula/i.test(a.tags.species||a.tags.genus||'')?'birch':/salix/i.test(a.tags.species||a.tags.genus||'')?'willow':/populus/i.test(a.tags.species||a.tags.genus||'')?'poplar':/pinus/i.test(a.tags.species||a.tags.genus||'')?'pine':a.tags.leaf_type==='needleleaved'?'conifer':'tree',seed,true);}
   for(let z=z0+5;z<z0+OSM_TILE;z+=12){yield;for(let x=x0+5;x<x0+OSM_TILE;x+=12){let xx=x+rng()*6-3,zz=z+rng()*6-3;const a=t.land.find(a=>xx>=a.bounds[0]&&xx<=a.bounds[2]&&zz>=a.bounds[1]&&zz<=a.bounds[3]&&pointInPolygon(xx,zz,a.p));const tg=a?.tags||{},wood=tg.natural==='wood'||tg.landuse==='forest',park=tg.leisure==='park'||tg.leisure==='garden'||tg.landuse==='cemetery'||tg.landuse==='orchard',grass=tg.landuse==='grass'||tg.natural==='grassland'||tg.landuse==='village_green';
    const urban=bs.length>9&&bs.some(b=>Math.hypot(b.cx-xx,b.cz-zz)<43);

@@ -1,73 +1,238 @@
-import {getProject,saveProject,readMap,applyEdits,exportProject,uid} from '../shared/project.js?v=0.10.025';
-const $=id=>document.getElementById(id),can=$('map'),ctx=can.getContext('2d'),status=$('status'),inspector=$('editor');
-let project,map,center=[-350,-400],scale=.12,w=1,h=1,selected=null,task=null,drag=null,dirty=false,vertex=0;
-const fmt=n=>Number(n).toFixed(1),pos=p=>[(p[0]-center[0])*scale+w/2,(p[1]-center[1])*scale+h/2],world=(x,y)=>[(x-w/2)/scale+center[0],(y-h/2)/scale+center[1]];
-const point=e=>{const b=can.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
-const currentLayer=()=>$('layer').value;
-const rows=k=>k==='placements'?project.placements:map[k]||[];
-const pts=(k,r)=>k==='placements'?[[r.x,r.z]]:k==='stops'?[r.p]:r.p;
-const msg=s=>status.textContent=s;
-function resize(){const b=can.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);w=b.width;h=b.height;can.width=Math.round(w*d);can.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);draw()}
-function draw(){
- if(!map)return;ctx.fillStyle='#e7e9da';ctx.fillRect(0,0,w,h);
- // Only draw features intersecting the current viewport.
- for(const k of ['buildings','roads','stops','placements']){
-  if(k==='buildings'&&scale<.05&&currentLayer()!==k)continue;
-  for(const row of rows(k)){const p=pts(k,row);if(!p?.length)continue;const screen=p.map(pos),xs=screen.map(x=>x[0]),ys=screen.map(x=>x[1]);if(Math.max(...xs)<-15||Math.min(...xs)>w+15||Math.max(...ys)<-15||Math.min(...ys)>h+15)continue;
-   const active=selected?.id===row.id&&selected.k===k,layer=currentLayer()===k;
-   ctx.beginPath();if(screen.length===1){const [x,y]=screen[0];ctx.arc(x,y,active?7:layer?4:2.5,0,Math.PI*2);ctx.fillStyle=active?'#e09524':k==='stops'?'#216448':'#9b5b95';ctx.fill()}
-   else{screen.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(k==='buildings'){ctx.closePath();ctx.fillStyle=active?'#ecb65c':layer?'#9aa9a5':'#b8c2bb';ctx.fill()}else{ctx.strokeStyle=active?'#d68a1f':layer?'#75827a':'#aaafa6';ctx.lineWidth=active?4:Math.max(1.1,Math.min(7,scale*(Number(row.tags?.lanes)||2)*3.5));ctx.lineJoin='round';ctx.stroke()}}
-   if(active){for(const [i,[x,y]] of screen.entries()){ctx.fillStyle=i===vertex?'#d68a1f':'#fff';ctx.fillRect(x-3,y-3,6,6);ctx.strokeStyle='#38534a';ctx.strokeRect(x-3,y-3,6,6)}}
-  }
+import {getProject,saveProject,readMap,applyEdits,exportProject,validateProject,download,uid,releaseURL} from '../shared/project.js?v=0.11.000';
+import '../src/engine/editor-geometry.js?v=0.11.000';
+import '../src/engine/map-route.js?v=0.11.000';
+import {STOP_MINUTES,clamp} from '../src/engine/simulation.mjs?v=0.11.000';
+const routeRoadCache=new WeakMap();
+Object.assign(globalThis,{STOP_MINUTES,clamp,excludedRoadTunnel:w=>['yes','building_passage'].includes(w.tags.tunnel)&&w.id!=='293826017',busRouteRoads:d=>{if(!routeRoadCache.has(d))routeRoadCache.set(d,new Set(d.routes.flatMap(r=>r.members.filter(m=>m.type==='w'&&!m.role).map(m=>m.ref))));return routeRoadCache.get(d)}});
+const {routeCatalog,makeLineRoute}=globalThis.MartinRoutes;
+const $=id=>document.getElementById(id),can=$('map'),ctx=can.getContext('2d'),ins=$('editor');
+const layers=[
+ ['roads','Cesty a pruhy','#65736f'],['routes','Linkové vedenia','#007f7c'],['stops','Zastávky','#0085a9'],['trafficSigns','Značky','#dd662f'],['signals','Semafory','#b5233c'],['crossings','Priechody','#d0a858'],['buildings','Budovy','#a9a69a'],['trees','Vegetácia','#4e8753'],['streetProps','Lampy a mobiliár','#a17d36'],['rail','Koľajnice','#756480'],['barrier','Ploty','#996741'],['land','Plochy / zeleň','#a2c39b'],['railCrossings','Železničné priecestia','#76498e'],['placements','360° GLB objekty','#ab59a2'],['spawns','Štartovacie body','#2366be']
+];
+const landKey=k=>['rail','barrier','land'].includes(k)?'landscape':k==='signals'?'trafficSigns':k;
+const pointKeys=new Set(['stops','trafficSigns','signals','crossings','trees','streetProps','railCrossings','spawns','placements']);
+let base,project,map,center=[-350,-400],scale=.105,w=1,h=1,active='roads',selection=null,vertex=0,lane=0,task=null,mode='select',drag=null,dirty=false,space=false,history=[],future=[],rendered=[],routePreview=null,raf=0,busWays=new Set(),topology=new Map(),index=new Map(),visible=new Set(['roads','stops','trafficSigns','signals','crossings','buildings','rail','streetProps','spawns']);
+const vec=(x,z)=>[x,z],fmt=n=>Number(n).toFixed(2),id=()=> 'studio-'+uid(),pos=p=>[(p[0]-center[0])*scale+w/2,(p[1]-center[1])*scale+h/2],world=p=>[(p[0]-w/2)/scale+center[0],(p[1]-h/2)/scale+center[1]],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const round=p=>p.map(x=>+fmt(x)),msg=s=>{$('status').textContent=s;$('hint').textContent=s},point=e=>{const b=can.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
+const rows=k=>k==='placements'?project.placements:k==='signals'?map.trafficSigns.filter(r=>r.tags.highway==='traffic_signals'):k==='trafficSigns'?map.trafficSigns.filter(r=>r.tags.highway!=='traffic_signals'):landKey(k)==='landscape'?map.landscape.filter(r=>r.kind===k):map[k]||[];
+const pts=(k,r)=>k==='placements'?[[r.x,r.z]]:pointKeys.has(k)?[r.p]:r.p;
+const selected=()=>selection&&rows(selection.k).find(r=>r.id===selection.id);
+const snapState=()=>structuredClone(project);
+function remember(before=snapState()){history.push(before);if(history.length>60)history.shift();future=[];buttons()}
+function buttons(){$('undo').disabled=!history.length;$('redo').disabled=!future.length;$('finish').disabled=!task?.points||task.points.length<(active==='land'||active==='buildings'?3:2)}
+function rebuild(){
+ map=applyEdits(structuredClone(base),structuredClone(project));busWays=new Set(map.routes.flatMap(r=>r.members.filter(m=>m.type==='w'&&!m.role).map(m=>m.ref)));topology=new Map();index=new Map();
+ for(const r of map.roads)for(let i=0;i<r.n.length;i++){if(!topology.has(r.n[i]))topology.set(r.n[i],[]);topology.get(r.n[i]).push([r,i])}
+ for(const [k] of layers){if(k==='routes')continue;let a=[];for(const r of rows(k)){const p=pts(k,r);if(!p?.length)continue;const b=[Infinity,Infinity,-Infinity,-Infinity];for(const [x,z] of p){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],z);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],z)}a.push({r,b})}index.set(k,a)}
+ routePreview=null;updateRoutePreview();
+}
+function capture(k,row){if(k!=='placements')project.edits[landKey(k)][row.id]=structuredClone(row);if(k==='signals'&&base.signals.some(r=>r.id===row.id))project.edits.signals[row.id]={id:row.id,p:row.p,tags:row.tags};dirty=true}
+function change(fn){const before=snapState();try{fn();remember(before);dirty=true;rebuild();present();draw();msg('Neuložené zmeny')}catch(e){project=before;rebuild();present();draw();msg(e.message)}}
+function applyHistory(back){const from=back?history:future,to=back?future:history;if(!from.length)return;to.push(snapState());project=from.pop();dirty=true;rebuild();present();draw();buttons();msg('Neuložené zmeny')}
+function resize(){const d=Math.min(devicePixelRatio||1,2);w=can.clientWidth;h=can.clientHeight;can.width=Math.round(w*d);can.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
+function path(p,close=false){ctx.beginPath();p.forEach((v,i)=>{const [x,y]=pos(v);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});if(close)ctx.closePath()}
+function line(p,color,width=1,dash=[]){path(p);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
+function offset(p,o){return p.map((a,i)=>{const b=p[Math.max(0,i-1)],c=p[Math.min(p.length-1,i+1)],dx=c[0]-b[0],dz=c[1]-b[1],l=Math.hypot(dx,dz)||1;return [a[0]-dz/l*o,a[1]+dx/l*o]})}
+function profile(r){return roadProfile(r.tags,busWays.has(r.id),r.id)}
+function dot(p,color,r=4){const [x,y]=pos(p);ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#f0f3e7';ctx.lineWidth=1;ctx.stroke()}
+function label(p,t,color='#23392e'){const [x,y]=pos(p);ctx.font='11px system-ui';ctx.fillStyle=color;ctx.fillText(t,x+7,y-7)}
+function arrow(p,yaw,color,len=18){const [x,y]=pos(p),a=yaw*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a);ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*len,y+dy*len);ctx.stroke();ctx.beginPath();ctx.moveTo(x+dx*len,y+dy*len);ctx.lineTo(x+dx*(len-6)+dy*4,y+dy*(len-6)-dx*4);ctx.lineTo(x+dx*(len-6)-dy*4,y+dy*(len-6)+dx*4);ctx.fill()}
+function midpoint(p){let i=Math.max(0,Math.floor((p.length-1)/2));return [(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2]}
+function paint(){
+ if(!map)return;ctx.fillStyle='#dce6d5';ctx.fillRect(0,0,w,h);ctx.lineCap='round';ctx.lineJoin='round';rendered=[];
+ const a=world([-50,-50]),b=world([w+50,h+50]);
+ const grid=scale>2?10:scale>.15?100:1000;
+ ctx.strokeStyle='#b8cdbb66';ctx.lineWidth=1;for(let x=Math.floor(a[0]/grid)*grid;x<b[0];x+=grid){const [q]=pos([x,0]);ctx.beginPath();ctx.moveTo(q,0);ctx.lineTo(q,h);ctx.stroke()}for(let z=Math.floor(a[1]/grid)*grid;z<b[1];z+=grid){const [,q]=pos([0,z]);ctx.beginPath();ctx.moveTo(0,q);ctx.lineTo(w,q);ctx.stroke()}
+ const order=['land','buildings','barrier','rail','roads','crossings','railCrossings','trees','streetProps','trafficSigns','signals','stops','placements','spawns'];
+ for(const k of order){if(!visible.has(k)&&k!==active)continue;if(scale<.06&&['buildings','trees','streetProps','trafficSigns','crossings'].includes(k)&&k!==active)continue;
+ for(const {r,b:bb} of index.get(k)||[]){if(bb[0]>b[0]||bb[1]>b[1]||bb[2]<a[0]||bb[3]<a[1])continue;const p=pts(k,r),sel=selection?.k===k&&selection.id===r.id,color=layers.find(x=>x[0]===k)[2];rendered.push({k,r,p});
+  if(k==='roads'){const pr=profile(r),motor=!['footway','path','cycleway','steps','track'].includes(pr.hw);line(p,sel?'#e4a449':'#b8c3b9',Math.max(1,pr.width*scale+1));line(p,motor?'#717c79':'#a7b2a1',Math.max(.7,pr.width*scale));
+    if(scale>.38&&motor){for(let i=1;i<pr.lanes;i++){const style=pr.markings[i-1];if(style!=='none')line(offset(p,laneDivider(pr,i)),style==='solid'?'#fcf5e4':'#e6e9de',Math.max(.6,.11*scale),style==='solid'?[]:[Math.max(2,2.1*scale),Math.max(2,3.8*scale)])}
+    if(scale>1.3||sel){for(let i=0;i<pr.lanes;i++){const q=offset(p,(laneDivider(pr,i)+laneDivider(pr,i+1))/2),m=midpoint(q),j=Math.max(0,Math.floor((q.length-1)/2)),dx=q[j+1][0]-q[j][0],dz=q[j+1][1]-q[j][1],dir=pr.one?(pr.reverse?-1:1):i<pr.backward?-1:1;if(sel&&lane===i)line(q,'#edae4fbb',Math.max(2,pr.laneWidth*scale*.65));arrow(m,Math.atan2(dx*dir,-dz*dir)*180/Math.PI,'#eef5e5',Math.max(8,Math.min(16,3*scale)));}}
+    }if(sel||scale>1.5&&r.tags.name)label(p[0],r.tags.name||r.id);
+  }else if(pointKeys.has(k)){
+    if(k==='crossings'){const [x,y]=pos(p[0]);ctx.fillStyle='#fff5dd';for(let i=-2;i<=2;i++)ctx.fillRect(x-6,y+i*3,12,1.8)}else dot(p[0],sel?'#eea646':color,sel?7:k==='signals'?5:k==='stops'?4:3);
+    if(k==='spawns'||k==='placements'||k==='streetProps'&&r.tags['studio:lamp'])arrow(p[0],+(r.rotation??r.tags?.yaw??r.tags?.direction??0),color,sel?35:18);
+    if(sel||scale>1.1&&k==='stops')label(p[0],r.tags?.name||r.tags?.['studio:sign']||r.id);
+  }else if(k==='buildings'||k==='land'){path(p,true);ctx.fillStyle=sel?'#dca95e':color;ctx.globalAlpha=k==='land'?.32:.85;ctx.fill();ctx.globalAlpha=1;if(sel){ctx.strokeStyle='#cb841a';ctx.lineWidth=2;ctx.stroke()}}
+  else line(p,sel?'#c8802e':color,k==='rail'?Math.max(1.4,1.8*scale):2,k==='rail'?[7,3]:[]);
+ }}
+ if(routePreview){const ps=routePreview.segments.map(r=>[r.x,r.z]);if(routePreview.segments.length)ps.push([routePreview.segments.at(-1).bx,routePreview.segments.at(-1).bz]);line(ps,'#00a997',4);for(const [i,s] of routePreview.stops.entries()){dot(s.p,'#007b75',6);label(s.p,String(i+1)+' '+s.name)}}
+ const r=selected();if(r&&selection.k!=='routes'){const p=pts(selection.k,r);p.forEach((a,i)=>{const [x,y]=pos(a);ctx.fillStyle=i===vertex?'#edb75d':'#fff';ctx.fillRect(x-4,y-4,8,8);ctx.strokeStyle='#365346';ctx.lineWidth=1;ctx.strokeRect(x-4,y-4,8,8)});if(selection.k==='roads'){const pr=profile(r);for(let i=1;i<pr.lanes;i++){dot(midpoint(offset(p,laneDivider(pr,i))),'#ffbd55',5);}}}
+ if(task?.points?.length){line(task.points,'#dc9b3b',3,[5,3]);for(const p of task.points)dot(p,'#e1a550',5)}
+ $('scale').textContent=Math.round(100/scale)+' m / 100 px';
+}
+function nearestSeg(p,ps){let best={d:Infinity,i:0,t:0,off:0};for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(l*l),0,1),q=[a[0]+t*dx,a[1]+t*dz],d=dist(q,p);if(d<best.d)best={d,i:i-1,t,off:((p[0]-q[0])*-dz+(p[1]-q[1])*dx)/l,q}}return best}
+function inside(p,a){let b=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const [x,y]=a[i],[X,Y]=a[j];if((y>p[1])!==(Y>p[1])&&p[0]<(X-x)*(p[1]-y)/(Y-y)+x)b=!b}return b}
+function pick(p,k=active){let best=null,min=12/scale;for(const item of rendered){if(item.k!==k)continue;const {r,p:ps}=item;let d=ps.length===1?dist(ps[0],p):nearestSeg(p,ps).d;if(k==='buildings'||k==='land'){if(inside(p,ps))d=0}if(k==='roads')d=Math.max(0,d-profile(r).width/2);if(d<min){min=d;best={k,id:r.id}}}return best}
+function setActive(k){active=k;visible.add(k);selection=null;task=null;routePreview=null;layerUI();present();draw();buttons()}
+function layerUI(){$('layers').replaceChildren();for(const [k,n,color] of layers){const d=document.createElement('div');d.className='layer';const c=document.createElement('input');c.type='checkbox';c.checked=visible.has(k);c.title='Viditeľnosť';c.onchange=()=>{c.checked?visible.add(k):visible.delete(k);draw()};const b=button(n,()=>setActive(k));const span=document.createElement('span');span.className='dot';span.style.background=color;b.prepend(span);b.classList.toggle('active',active===k);d.append(c,b);$('layers').append(d)}}
+function button(t,fn,cls=''){const b=document.createElement('button');b.textContent=t;b.className=cls;b.onclick=fn;return b}
+function note(t){const a=document.createElement('div');a.className='muted';a.textContent=t;ins.append(a)}
+function heading(t){const a=document.createElement('h3');a.textContent=t;ins.append(a)}
+function field(name,value,fn,options=null,type='text'){const l=document.createElement('label');l.textContent=name;const x=document.createElement(options?'select':'input');if(options){for(const v of options){const [key,label]=Array.isArray(v)?v:[v,v];x.append(new Option(label,key))}if(!Array.from(x.options).some(o=>o.value===String(value??'')))x.append(new Option(value,value));}else{x.type=type;if(type==='number')x.step='any'}x.value=value??'';x.onchange=()=>{try{fn(x.value)}catch(e){msg(e.message);present()}};l.append(x);ins.append(l);return x}
+const auto=['','Automaticky'],yes=[auto,['yes','Áno'],['no','Nie']],fwd=[['','Automaticky'],['forward','V smere cesty'],['backward','Proti smeru cesty']];
+function tag(r,key,title,options=null,type='text'){return field(title,r.tags[key]??'',v=>change(()=>{if(v==='')delete r.tags[key];else r.tags[key]=v;capture(selection.k,r)}),options,type)}
+function coord(k,r){const p=pts(k,r);if(p.length>1)field('Bod',vertex,v=>{vertex=+v;present();draw()},p.map((_,i)=>[String(i),'Bod '+(i+1)]));for(const [j,n] of [[0,'X (m)'],[1,'Z (m)']])field(n,p[vertex]?.[j]??p[0][j],v=>{if(v===''||!Number.isFinite(+v))throw Error('Zadaj číslo');const q=[...(p[vertex]||p[0])];q[j]=+v;change(()=>movePoint(k,r,vertex,q))},null,'number')}
+function setWidths(r,pr,v){if(v.length!==pr.lanes||v.some(x=>x<2||x>8||!Number.isFinite(x)))throw Error('Šírky pruhov musia byť 2–8 m.');const total=v.reduce((a,b)=>a+b,0)+.5;if(total<pr.lanes*pr.minLaneWidth+.5-.005||total>36)throw Error('Celková šírka nezodpovedá cestnému profilu.');r.tags.width=fmt(total);r.tags['studio:lane_widths']=v.map(fmt).join('|');capture('roads',r)}
+function roadInspector(r){const pr=profile(r);tag(r,'name','Názov');tag(r,'highway','Trieda cesty',['primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service','track','motorway','motorway_link','trunk','trunk_link','pedestrian','footway','cycleway','path']);tag(r,'oneway','Smerovanie',[auto,['yes','Jednosmerná →'],['-1','Jednosmerná ←'],['no','Obojsmerná']]);tag(r,'junction','Križovatka',[auto,['roundabout','Kruhový objazd']]);tag(r,'bridge','Most',yes);tag(r,'layer','Výšková úroveň',null,'number');tag(r,'maxspeed','Rýchlosť (km/h)',['','10','20','30','40','50','60','70','80','90','110','130']);tag(r,'sidewalk','Chodník',[auto,'both','left','right','no']);tag(r,'lit','Automatické lampy',yes);tag(r,'surface','Povrch',['','asphalt','concrete','paving_stones','gravel','unpaved']);
+ heading('Priečny profil · '+pr.lanes+' pruhov');note('V smere '+pr.forward+' · proti '+pr.backward+' · šírka '+fmt(pr.width)+' m');
+ function count(key,n){field(key==='lanes'?'Počet pruhov':key==='lanes:forward'?'V smere':'Proti smeru',n,v=>change(()=>{r.tags[key]=v;delete r.tags['studio:lane_widths'];delete r.tags['studio:markings'];if(key==='lanes'){delete r.tags['lanes:forward'];delete r.tags['lanes:backward']}else if(!pr.one){let f=key==='lanes:forward'?+v:pr.forward,b=key==='lanes:backward'?+v:pr.backward;r.tags.lanes=String(f+b+pr.both);r.tags['lanes:forward']=String(f);r.tags['lanes:backward']=String(b)}capture('roads',r)}),Array.from({length:8},(_,i)=>String(i+1)))}
+ count('lanes',pr.lanes);if(!pr.one&&pr.lanes>1){count('lanes:forward',pr.forward);count('lanes:backward',pr.backward)}
+ field('Celá vozovka (m)',fmt(pr.width),v=>change(()=>{if(!Number.isFinite(+v)||+v<3.25||+v>36)throw Error('Rozsah šírky 3,25–36 m');r.tags.width=v;delete r.tags['studio:lane_widths'];capture('roads',r)}),null,'number');
+ const widths=pr.customWidths||Array(pr.lanes).fill(pr.laneWidth);for(let i=0;i<pr.lanes;i++){
+  const h=button('Pruh '+(i+1)+(pr.one?(pr.reverse?' ←':' →'):i<pr.backward?' ←':' →'),()=>{lane=i;present();draw()},'lane'+(i===lane?' active':''));ins.append(h);
+  if(i!==lane)continue;
+  field('Šírka pruhu (m)',fmt(widths[i]),v=>change(()=>{const a=[...widths];a[i]=+v;setWidths(r,pr,a)}),null,'number');
+  const dir=pr.one?(pr.reverse?-1:1):i<pr.backward?-1:1,ti=pr.one?(dir===1?i:pr.lanes-1-i):dir===1?i-pr.backward-pr.both:pr.backward-1-i,turnKey=pr.one?'turn:lanes':dir===1?'turn:lanes:forward':'turn:lanes:backward';
+  if(ti>=0)field('Povolený smer',r.tags[turnKey]?.split('|')[ti]||'',v=>change(()=>{const a=Array.from({length:dir===1?pr.forward:pr.backward},(_,j)=>r.tags[turnKey]?.split('|')[j]||'none');a[ti]=v||'none';r.tags[turnKey]=a.join('|');capture('roads',r)}),[['','Bez šípky'],'through','left','right','through;left','through;right','merge_to_left','merge_to_right','reverse']);
+  if(i<pr.lanes-1)field('Čiara k nasledujúcemu pruhu',pr.markings[i]||'',v=>change(()=>{const a=Array.from({length:pr.lanes-1},(_,j)=>pr.markings[j]||'');a[i]=v;r.tags['studio:markings']=a.join('|');capture('roads',r)}),[auto,['dashed','Prerušovaná'],['solid','Súvislá'],['none','Bez čiary']]);
  }
- if(task?.points?.length){ctx.beginPath();task.points.map(pos).forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle='#d68a1f';ctx.lineWidth=3;ctx.stroke()}
- ctx.fillStyle='#fff';ctx.fillRect(10,h-31,160,20);ctx.fillStyle='#213c2e';ctx.font='12px system-ui';ctx.fillText(fmt(100/scale)+' m / 100 px',16,h-17);
+ note('Žlté body medzi pruhmi umožňujú ťahaním meniť šírku susedných pruhov. Platí pre celý vybraný úsek. Priebeh cesty meníš bielymi bodmi.');
 }
-function pick(k,p){let best=null,min=Math.min(10,8/scale);for(const row of rows(k)){const a=pts(k,row);if(!a?.length)continue;let d=Infinity,vd=Infinity,v=0;for(let i=0;i<a.length;i++){const dd=Math.hypot(p[0]-a[i][0],p[1]-a[i][1]);if(dd<vd){vd=dd;v=i}d=Math.min(d,dd);if(i){const x=a[i][0]-a[i-1][0],y=a[i][1]-a[i-1][1],q=Math.max(0,Math.min(1,((p[0]-a[i-1][0])*x+(p[1]-a[i-1][1])*y)/(x*x+y*y||1)));d=Math.min(d,Math.hypot(p[0]-a[i-1][0]-q*x,p[1]-a[i-1][1]-q*y));}}
- if(k==='buildings'){let inside=false;for(let i=0,j=a.length-1;i<a.length;j=i++){const [x,y]=a[i],[X,Y]=a[j];if((y>p[1])!==(Y>p[1])&&p[0]<(X-x)*(p[1]-y)/(Y-y)+x)inside=!inside}if(inside)d=0;}
- if(d<min){min=d;best={k,id:row.id,v}}
- }return best}
-function update(k,row){if(k!=='placements')project.edits[k][row.id]=structuredClone(row);dirty=true;msg('Neuložené zmeny');}
-function button(txt,fn,secondary=true){const b=document.createElement('button');b.type='button';b.textContent=txt;b.className=secondary?'secondary':'';b.onclick=fn;return b}
-function field(name,value,type='text'){const l=document.createElement('label');l.textContent=name;const x=document.createElement('input');x.type=type;x.value=value??'';l.append(x);inspector.append(l);return x}
+function routeStopRows(r){return r.members.filter(m=>m.role.startsWith('stop'))}
+function routeStopName(m){return map.stops.find(s=>s.id===m.ref)?.tags.name||m.ref}
+function updateRoutePreview(){routePreview=null;if(selection?.k!=='routes')return;const r=selected();if(!r)return;try{routePreview=makeLineRoute({...map},r.id)}catch(e){$('status').textContent=e.message}}
+function routeInspector(r){
+ heading('Linkové relácie');
+ field('Smer / variant',r.id,v=>{selection={k:'routes',id:v};updateRoutePreview();present();draw()},map.routes.map(a=>[a.id,(a.tags.ref||'?')+' · '+(a.tags.name||a.id)]));
+ tag(r,'name','Názov smeru');tag(r,'ref','Číslo linky');tag(r,'studio:catalog','Nová skupina linky / variant (ID)');tag(r,'studio:disabled','Vypnutá v hre',yes);
+ note('Zmena poradia zastávok prepne smer na automatické vedenie po cestách. Cestné úseky môžeš zvoliť aj ručne.');
+ const stoplist=routeStopRows(r);
+ for(const [i,m] of stoplist.entries()){const d=document.createElement('div');d.className='stoprow';const t=document.createElement('span');t.textContent=(i+1)+'. '+routeStopName(m);
+  const swap=j=>change(()=>{const a=routeStopRows(r);if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];r.members=[...a,...r.members.filter(m=>m.type==='w'&&!m.role)];r.tags['studio:auto']='yes';capture('routes',r)});
+  d.append(t,button('↑',()=>swap(i-1)),button('↓',()=>swap(i+1)),button('×',()=>change(()=>{r.members=r.members.filter(x=>x!==m);r.tags['studio:auto']='yes';capture('routes',r)}),'danger'));ins.append(d)}
+ const select=document.createElement('select');select.append(new Option('Vyber zastávku…',''));for(const st of [...map.stops].sort((a,b)=>(a.tags.name||'').localeCompare(b.tags.name||'','sk')))select.append(new Option((st.tags.name||'Bez názvu')+' · '+st.id,st.id));ins.append(select,button('Pridať zastávku',()=>{if(select.value)addRouteStop(r,map.stops.find(s=>s.id===select.value))}),button('Pridávať zastávky kliknutím',()=>{task={kind:'routeStop'};visible.add('stops');msg('Klikaj na zastávky v požadovanom poradí. Esc ukončí režim.');draw()}));
+ heading('Vedenie po cestách');
+ tag(r,'studio:auto','Spôsob vedenia',[['','Podľa zoznamu ciest'],['yes','Automaticky medzi zastávkami']]);
+ ins.append(button('Prekresliť ručné vedenie',()=>{if(!confirm('Začať nový zoznam ciest pre tento smer?'))return;change(()=>{r.members=r.members.filter(m=>m.role.startsWith('stop'));delete r.tags['studio:auto'];capture('routes',r)});task={kind:'routeRoad'};visible.add('roads');msg('Klikaj na cesty v poradí jazdy. Esc ukončí režim.');draw()}),button('Pridať cestu kliknutím',()=>{task={kind:'routeRoad'};visible.add('roads');msg('Klikaj na cesty. Esc ukončí režim.');draw()}),button('Odobrať poslednú cestu',()=>change(()=>{const i=r.members.findLastIndex(m=>m.type==='w'&&!m.role);if(i>=0)r.members.splice(i,1);delete r.tags['studio:auto'];capture('routes',r)})));
+ note(r.members.filter(m=>m.type==='w'&&!m.role).length+' cestných úsekov · '+(routePreview?Math.round(routePreview.length)+' m · '+routePreview.stops.length+' obslúžených zastávok':'Trasa zatiaľ nie je súvislá.'));
+}
+function addRouteStop(r,s){if(!s)return;change(()=>{r.members.push({type:s.type==='way'?'w':'n',ref:s.id,role:'stop'});r.tags['studio:auto']='yes';capture('routes',r)})}
 function present(){
- inspector.replaceChildren();if(!selected){inspector.textContent='Vyber prvok na mape.';return}
- const {k,id}=selected,r=rows(k).find(a=>a.id===id);if(!r)return;
- const head=document.createElement('p');head.textContent=(r.tags?.name||r.id)+' · '+k;inspector.append(head);
- if(k==='placements'){const x=field('X',r.x,'number'),z=field('Z',r.z,'number'),rot=field('Otočenie (°)',r.rotation,'number'),sc=field('Mierka',r.scale,'number');inspector.append(button('Použiť',()=>{if(![x,z,rot,sc].every(a=>a.value!==''&&Number.isFinite(+a.value))||+sc.value<=0||+sc.value>100)return msg('Neplatné hodnoty');Object.assign(r,{x:+x.value,z:+z.value,rotation:+rot.value,scale:+sc.value});update(k,r);draw()}),button('Presunúť',()=>{task={kind:'move'};msg('Klikni na nové miesto.')}),button('Odstrániť',()=>{project.placements=project.placements.filter(p=>p.id!==id);selected=null;dirty=true;present();draw()}));return}
- const tagFields=k==='roads'?['name','highway','lanes','lanes:forward','lanes:backward','turn:lanes','maxspeed','oneway','bridge','layer','width']:k==='buildings'?['name','building','building:levels','height','roof:shape']:['name','highway','public_transport'];
- const f=tagFields.map(key=>[key,field(key,r.tags?.[key])]);inspector.append(button('Použiť vlastnosti',()=>{for(const [key,input] of f){if(input.value.trim())r.tags[key]=input.value.trim();else delete r.tags[key]}update(k,r);draw()}));
- const p=pts(k,r);
- if(p.length>1){const l=document.createElement('label');l.textContent='Vrchol';const s=document.createElement('select');p.forEach((v,i)=>s.append(new Option((i+1)+' · '+fmt(v[0])+', '+fmt(v[1]),i)));s.value=vertex;s.onchange=()=>{vertex=+s.value;draw()};l.append(s);inspector.append(l)}
- inspector.append(button('Presunúť '+(p.length>1?'vrchol':'bod'),()=>{task={kind:'move'};msg('Klikni na nové miesto.')}),button('Zrušiť výber',()=>{selected=null;task=null;present();draw()}));
+ ins.replaceChildren();let r=selected(),k=selection?.k;
+ $('title').textContent=r?(r.tags?.name||r.id):layers.find(l=>l[0]===active)[1];
+ if(active==='routes'&&!r){const a=rows('routes');if(a.length){selection={k:'routes',id:a[0].id};updateRoutePreview();return present()}}
+ if(!r){note('Klikni na prvok. Pridávanie vytvorí nový prvok vo vybranej vrstve.');return}
+ if(k==='routes'){routeInspector(r);ins.append(button('Odstrániť smer / linku',()=>remove(r,k),'danger'));return}
+ if(k==='roads')roadInspector(r);
+ else if(k==='buildings'){tag(r,'name','Názov');tag(r,'building','Typ budovy',['yes','residential','apartments','house','detached','semidetached_house','terrace','dormitory','industrial','warehouse','retail','commercial','supermarket','garage','garages','service','school','church','hospital','train_station','roof']);tag(r,'building:levels','Podlažia',Array.from({length:20},(_,i)=>[String(i+1),String(i+1)]).concat([auto]));tag(r,'height','Výška (m)',null,'number');tag(r,'roof:shape','Strecha',[auto,['flat','Plochá'],['gabled','Sedlová']]);tag(r,'building:colour','Fasáda',[auto,'white','gray','brown','red','beige','green','blue','yellow','black']);tag(r,'roof:colour','Farba strechy',[auto,'gray','brown','red','black','beige']);}
+ else if(k==='stops'){tag(r,'name','Názov zastávky');tag(r,'public_transport','Typ',[['platform','Nástupište'],['stop_position','Poloha vozidla'],auto]);tag(r,'highway','Označenie',[['bus_stop','Zastávka autobusu'],auto]);tag(r,'shelter','Prístrešok',yes);tag(r,'bench','Lavička',yes);heading('Linky v zastávke');const links=map.routes.filter(a=>routeStopRows(a).some(m=>m.ref===r.id));for(const a of links)ins.append(button((a.tags.ref||'?')+' · '+(a.tags.name||a.id),()=>{setActive('routes');selection={k:'routes',id:a.id};updateRoutePreview();present();draw()}));if(!links.length)note('Bez priradenia k linke');}
+ else if(k==='signals'){tag(r,'direction','Riadený smer',fwd);tag(r,'studio:group','Skupina semaforov');tag(r,'studio:phase','Fáza skupiny',[auto,['0','A'],['1','B']]);note('Rovnaké ID skupiny zdieľa cyklus. A a B majú opačnú fázu. Smerové šípky sú odvodené z pruhov.');}
+ else if(k==='trafficSigns'){field('Druh značky',r.tags.highway==='stop'?'stop':r.tags.highway==='give_way'?'give_way':r.tags['studio:sign']||'',v=>change(()=>{delete r.tags.highway;delete r.tags['studio:sign'];if(['stop','give_way'].includes(v))r.tags.highway=v;else r.tags['studio:sign']=v;capture(k,r)}),[auto,['stop','STOP'],['give_way','Daj prednosť'],['priority','Hlavná cesta'],['endpriority','Koniec hlavnej'],['speed','Obmedzenie rýchlosti'],['crosswalk','Priechod pre chodcov']]);tag(r,'direction','Smer platnosti',fwd);if(r.tags['studio:sign']==='speed')tag(r,'maxspeed','Rýchlosť',['30','40','50','60','70','80','90']);note('Bod označuje miesto na ceste. Hra automaticky umiestni stĺpik k bezpečnému okraju. Rýchlostný limit jazdy sa nastavuje na ceste.');}
+ else if(k==='crossings'){tag(r,'crossing','Typ priechodu',['uncontrolled','traffic_signals','unmarked','marked',auto]);tag(r,'crossing:markings','Vodorovné značenie',yes);}
+ else if(k==='trees'){tag(r,'species','Druh',[auto,['Betula','Breza'],['Salix','Vŕba'],['Populus','Topoľ'],['Pinus','Borovica'],['Tilia','Lipa']]);tag(r,'leaf_type','Typ listov',[auto,'broadleaved','needleleaved']);tag(r,'height','Výška (m)',null,'number');tag(r,'diameter_crown','Priemer koruny (m)',null,'number')}
+ else if(k==='streetProps'){field('Mobiliár',r.tags.highway==='street_lamp'?'lamp':r.tags.amenity||r.tags.leisure||'',v=>change(()=>{delete r.tags.highway;delete r.tags.amenity;delete r.tags.leisure;if(v==='lamp'){r.tags.highway='street_lamp';r.tags['studio:lamp']='modern';r.tags.height='6'}else if(v==='playground')r.tags.leisure=v;else r.tags.amenity=v;capture(k,r)}),[['lamp','Lampa'],['bench','Lavička'],['fountain','Fontána'],['waste_basket','Kôš'],['playground','Ihrisko']]);if(r.tags.highway==='street_lamp'){tag(r,'studio:lamp','Model lampy',[['modern','Moderná'],['historic','Staršia'],['arterial','Veľká cestná']]);tag(r,'height','Výška (m)',null,'number');tag(r,'direction','Orientácia ramena (°)',null,'number')}}
+ else if(k==='rail'){tag(r,'railway','Koľaj',['rail','light_rail','tram']);tag(r,'tunnel','Tunel',yes);tag(r,'bridge','Most',yes)}
+ else if(k==='barrier'){tag(r,'barrier','Typ',['fence','hedge','wall']);tag(r,'height','Výška (m)',null,'number')}
+ else if(k==='land'){tag(r,'landuse','Povrch / využitie',[auto,'grass','forest','residential','industrial','orchard','meadow']);tag(r,'natural','Prírodný povrch',[auto,'wood','scrub','water','grassland']);tag(r,'studio:no_vegetation','Potlačiť automatickú vegetáciu',yes)}
+ else if(k==='railCrossings'){tag(r,'crossing:barrier','Závory',[auto,'yes','no','half','double_half','full']);tag(r,'crossing:light','Svetlá',yes);tag(r,'crossing:bell','Zvuk',yes)}
+ else if(k==='spawns'){tag(r,'name','Názov štartu');tag(r,'yaw','Orientácia (° od severu)',null,'number');note('Štartovací bod sa zobrazí vo Voľnej jazde. Umiestni ho na vozovku.')}
+ else if(k==='placements'){field('Model',r.asset,v=>change(()=>{r.asset=v;capture(k,r)}),project.assets.filter(a=>a.kind==='object').map(a=>[a.id,a.name]));field('Otočenie (°)',r.rotation,v=>change(()=>{r.rotation=+v;capture(k,r)}),null,'number');field('Mierka',r.scale,v=>change(()=>{r.scale=+v;capture(k,r)}),null,'number')}
+ heading('Geometria');coord(k,r);if(!pointKeys.has(k)){
+ ins.append(button('Pridať vrchol do úseku',()=>{task={kind:'insert'};msg('Klikni na čiaru medzi dvoma bodmi.')}),button('Odobrať vybraný vrchol',()=>change(()=>{const min=k==='buildings'||k==='land'?3:2;if(r.p.length<=min)throw Error('Minimálny počet bodov je '+min);if(k==='roads'&&topology.get(r.n[vertex])?.some(([a])=>a!==r))throw Error('Spoločný uzol najprv odpoj.');r.p.splice(vertex,1);if(k==='roads')r.n.splice(vertex,1);vertex=Math.max(0,vertex-1);capture(k,r)})));
+ if(k==='roads'){ins.append(button('Pripojiť vybraný uzol',()=>{task={kind:'connect'};msg('Klikni na uzol druhej cesty v rovnakej úrovni.')}),button('Odpojiť vybraný uzol',()=>change(()=>{r.n[vertex]=id();capture(k,r)})),button('Rozdeliť cestu v bode',()=>splitRoad(r)),button('Zaobliť vybraný roh',()=>roundCorner(r)));note('Spoločné body sa presúvajú spolu. Rozdelenie zachová prepojenie a aktualizuje linkové relácie.')}
+ }
+ ins.append(button('Odstrániť prvok',()=>remove(r,k),'danger'));
 }
-function nearestRoadNode(p){let best=null,d=Math.min(10,8/scale);for(const road of map.roads)for(let i=0;i<road.p.length;i++){const q=road.p[i],a=Math.hypot(p[0]-q[0],p[1]-q[1]);if(a<d){best={n:road.n[i],p:[...q]};d=a}}return best||{n:'studio-'+uid(),p:p.map(x=>+fmt(x))}}
-function move(p){const {k,id}=selected,r=rows(k).find(a=>a.id===id);p=p.map(x=>+fmt(x));if(k==='roads'){const node=r.n[vertex];for(const row of map.roads){let changed=false;for(let i=0;i<row.n.length;i++)if(row.n[i]===node){row.p[i]=p;changed=true}if(changed)update(k,row)}}
- else if(k==='buildings'){const old=r.p[vertex];r.p=r.p.map(a=>a[0]===old[0]&&a[1]===old[1]?p:a);update(k,r)}
- else if(k==='stops'){r.p=p;update(k,r)}else{r.x=p[0];r.z=p[1];update(k,r)}
- task=null;present();draw()}
-function add(p){
- const k=currentLayer();if(k==='roads'){
-  task.points.push(p);if(task.points.length<2){msg('Klikni na koncový uzol novej cesty.');draw();return}
-  const a=task.points.map(nearestRoadNode);if(a[0].n===a[1].n){msg('Zvoľ rozdielne uzly.');task.points.pop();return}
-  const r={id:'studio-'+uid(),n:a.map(x=>x.n),p:a.map(x=>x.p),tags:{highway:'residential',lanes:'2',maxspeed:'50',surface:'asphalt'}};map.roads.push(r);update(k,r);selected={k,id:r.id};
- }else if(k==='buildings'){
-  task.points.push(p);if(task.points.length<2){msg('Klikni na opačný roh budovy.');draw();return}
-  const [a,b]=task.points,r={id:'studio-'+uid(),p:[a,[b[0],a[1]],b,[a[0],b[1]]],tags:{building:'yes','building:levels':'1'}};map.buildings.push(r);update(k,r);selected={k,id:r.id};
- }else if(k==='stops'){const name=prompt('Názov zastávky','Nová zastávka');if(!name){task=null;return}const r={id:'studio-'+uid(),p,type:'node',tags:{name,highway:'bus_stop',public_transport:'platform'}};map.stops.push(r);update(k,r);selected={k,id:r.id}}
- else{const asset=task.asset;if(!asset)return;const r={id:uid(),asset,x:p[0],z:p[1],rotation:0,scale:1};project.placements.push(r);update(k,r);selected={k,id:r.id}}
- task=null;vertex=0;present();draw();
+function remove(r,k){
+ if(k==='routes'&&['13634389','13634388'].includes(r.id))return msg('Zácvik vyžaduje oba smery linky 10. Ich geometriu môžeš upraviť.');
+ if(k==='stops'&&map.routes.some(a=>routeStopRows(a).some(m=>m.ref===r.id)))return msg('Najprv odober zastávku zo všetkých linkových relácií.');
+ if(k==='roads'&&map.routes.some(a=>a.members.some(m=>m.type==='w'&&!m.role&&m.ref===r.id)))return msg('Najprv odober cestu z vedenia liniek.');
+ if(!confirm('Odstrániť '+(r.tags?.name||r.id)+'?'))return;
+ change(()=>{if(k==='placements')project.placements=project.placements.filter(a=>a.id!==r.id);else {project.edits[landKey(k)][r.id]=null;if(k==='signals')project.edits.signals[r.id]=null}selection=null});
 }
-can.onpointerdown=e=>{const p=point(e);drag={p,center:[...center],moved:false};can.setPointerCapture(e.pointerId)};
-can.onpointermove=e=>{if(!drag)return;const p=point(e),dx=p[0]-drag.p[0],dy=p[1]-drag.p[1];if(Math.hypot(dx,dy)>5)drag.moved=true;if(drag.moved){center=[drag.center[0]-dx/scale,drag.center[1]-dy/scale];draw()}};
-can.onpointerup=e=>{if(!drag)return;const click=!drag.moved;drag=null;if(!click)return;const p=world(...point(e));if(task?.kind==='move')return move(p);if(task?.kind==='add')return add(p);selected=pick(currentLayer(),p);vertex=selected?.v||0;present();draw()};can.onpointercancel=()=>drag=null;
-function zoom(f,p=[w/2,h/2]){const before=world(...p);scale=Math.max(.025,Math.min(10,scale*f));const after=world(...p);center[0]+=before[0]-after[0];center[1]+=before[1]-after[1];draw()}
+function movePoint(k,r,i,p){p=round(p);if(k==='roads'){for(const [a,j] of topology.get(r.n[i])||[[r,i]]){a.p[j]=p;capture(k,a)}}
+ else if(k==='placements'){r.x=p[0];r.z=p[1];capture(k,r)}
+ else if(pointKeys.has(k)){r.p=p;capture(k,r)}
+ else{r.p[i]=p;capture(k,r)}}
+function nearestNode(p,exclude){let best=null,d=10/scale;for(const [n,list] of topology){if(n===exclude)continue;const [r,i]=list[0],dd=dist(p,r.p[i]);if(dd<d){best={n,p:r.p[i],r};d=dd}}return best}
+function roundCorner(r){const i=vertex;if(i<=0||i>=r.p.length-1)return msg('Vyber vnútorný bod.');if(topology.get(r.n[i])?.some(([a])=>a!==r))return msg('Spoločný uzol križovatky nemožno zaobliť.');const A=r.p[i-1],B=r.p[i],C=r.p[i+1],d=Math.min(8,dist(A,B)*.33,dist(B,C)*.33),mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],a=mix(B,A,d/(dist(A,B)||1)),c=mix(B,C,d/(dist(B,C)||1)),p=Array.from({length:7},(_,j)=>{const t=j/6;return round(mix(mix(a,B,t),mix(B,c,t),t))});change(()=>{r.p.splice(i,1,...p);r.n.splice(i,1,...p.map(()=>id()));vertex=i+3;capture('roads',r)})}
+function splitRoad(r){if(vertex<=0||vertex>=r.p.length-1)return msg('Vyber vnútorný bod cesty.');change(()=>{const next={...structuredClone(r),id:id(),p:r.p.slice(vertex),n:r.n.slice(vertex)};r.p=r.p.slice(0,vertex+1);r.n=r.n.slice(0,vertex+1);capture('roads',r);capture('roads',next);for(const route of map.routes){if(route.members.some(m=>m.type==='w'&&!m.role&&m.ref===r.id)){route.members=route.members.flatMap(m=>m.type==='w'&&!m.role&&m.ref===r.id?[m,{...m,ref:next.id}]:[m]);capture('routes',route)}}});}
+function addStart(){selection=null;routePreview=null;task=null;
+ if(active==='routes'){
+  const ref=prompt('Číslo novej linky (1–3 číslice)','60');if(!ref||!/^\d{1,3}$/.test(ref)||ref==='10')return msg('Zadaj nové číslo linky. Linka 10 je vyhradená pre zácvik.');
+  const name=prompt('Názov smeru','Nová linka '+ref);if(name===null)return;
+  change(()=>{const r={id:id(),tags:{name,ref,route:'bus','studio:catalog':ref,'studio:auto':'yes'},members:[]};capture('routes',r);selection={k:'routes',id:r.id}});task={kind:'routeStop'};visible.add('stops');msg('Klikaj na zastávky novej linky. Esc ukončí pridávanie.');return;
+ }
+ if(active==='placements'&&!project.assets.some(a=>a.kind==='object'))return msg('Najprv importuj objekt GLB v štúdiu.');
+ task={kind:'add',points:[]};present();buttons();msg(pointKeys.has(active)?'Klikni na novú polohu.':'Klikaj na body tvaru a stlač Dokončiť.');draw();}
+function create(points){const k=active,p=points.map(round),r={id:id(),p:pointKeys.has(k)?p[0]:p,tags:{}};
+ if(p.some((a,i)=>i>0&&dist(a,p[i-1])<.1))return msg('Dva susedné body sú príliš blízko.');
+ if(k==='roads'){r.tags={highway:'residential',lanes:'2',maxspeed:'50',surface:'asphalt'};r.n=p.map((q,i)=>{const a=nearestNode(q);if(a&&Number(a.r.tags.layer||0)===0){r.p[i]=a.p;return a.n}return id()})}
+ if(k==='buildings')r.tags={building:'yes','building:levels':'1'};
+ if(k==='stops'){r.type='node';r.tags={name:'Nová zastávka',highway:'bus_stop',public_transport:'platform'}}
+ if(k==='trafficSigns')r.tags={highway:'give_way',direction:'forward'};
+ if(k==='signals')r.tags={highway:'traffic_signals',direction:'forward'};
+ if(k==='crossings')r.tags={crossing:'uncontrolled','crossing:markings':'yes'};
+ if(k==='trees')r.tags={species:'Tilia',height:'7'};
+ if(k==='streetProps')r.tags={highway:'street_lamp','studio:lamp':'modern',height:'6',direction:'0'};
+ if(k==='spawns')r.tags={name:'Vlastný štart',yaw:'0'};
+ if(k==='railCrossings')r.tags={railway:'level_crossing','crossing:light':'yes'};
+ if(k==='rail'||k==='barrier'||k==='land'){r.kind=k;r.tags=k==='rail'?{railway:'rail'}:k==='barrier'?{barrier:'fence'}:{landuse:'grass'}}
+ if(k==='placements'){delete r.p;delete r.tags;Object.assign(r,{asset:project.assets.find(a=>a.kind==='object').id,x:p[0][0],z:p[0][1],rotation:0,scale:1})}
+ task=null;vertex=0;lane=0;change(()=>{if(k==='placements')project.placements.push(r);capture(k,r);selection={k,id:r.id}});buttons();
+}
+function clickTask(p){const r=selected(),k=selection?.k;
+ if(task.kind==='add'){if(pointKeys.has(active))create([p]);else{task.points.push(round(p));buttons();draw()}return}
+ if(task.kind==='routeStop'){const a=pick(p,'stops');if(a){addRouteStop(r,rows('stops').find(s=>s.id===a.id));}return}
+ if(task.kind==='routeRoad'){const a=pick(p,'roads');if(a)change(()=>{r.members.push({type:'w',ref:a.id,role:''});delete r.tags['studio:auto'];capture('routes',r)});return}
+ if(task.kind==='insert'){task=null;const n=nearestSeg(p,r.p);change(()=>{r.p.splice(n.i+1,0,round(p));if(k==='roads')r.n.splice(n.i+1,0,id());vertex=n.i+1;capture(k,r)});return}
+ if(task.kind==='connect'){task=null;const n=nearestNode(p,r.n[vertex]);if(!n||Number(n.r.tags.layer||0)!==Number(r.tags.layer||0))return msg('Vyber uzol v rovnakej výškovej úrovni.');change(()=>{r.n[vertex]=n.n;r.p[vertex]=n.p;capture(k,r)});}
+}
+function setMode(m){mode=m;$('select').classList.toggle('active',m==='select');$('pan').classList.toggle('active',m==='pan')}
+can.onpointerdown=e=>{
+ if(!map)return;const p=point(e),q=world(p);can.setPointerCapture(e.pointerId);
+ if(task){drag={kind:'task',p};return}
+ if(e.button===1||e.button===2||space||mode==='pan'){drag={kind:'pan',p,center:[...center]};return}
+ let r=selected(),k=selection?.k;
+ if(r&&k!=='routes'){const ps=pts(k,r);for(let i=0;i<ps.length;i++)if(dist(pos(ps[i]),p)<9){vertex=i;drag={kind:'vertex',p,q,r,k,i,before:snapState()};return}
+  if(k==='roads'){const pr=profile(r);for(let i=1;i<pr.lanes;i++)if(dist(pos(midpoint(offset(ps,laneDivider(pr,i)))),p)<10){drag={kind:'lane',p,q,r,k,i,pr,before:snapState()};return}}
+  if(pointKeys.has(k)&&['spawns','placements','streetProps'].includes(k)){const yaw=+(r.rotation??r.tags?.yaw??r.tags?.direction??0),a=yaw*Math.PI/180,pt=pos(ps[0]);if(dist(p,[pt[0]+Math.sin(a)*35,pt[1]-Math.cos(a)*35])<12){drag={kind:'rotate',p,q,k,r,before:snapState()};return}}
+ }
+ const hit=pick(q);if(hit){selection=hit;r=selected();k=hit.k;vertex=0;lane=0;if(k==='roads'){const pr=profile(r),off=nearestSeg(q,r.p).off;lane=clamp(Array.from({length:pr.lanes},(_,i)=>i).find(i=>off<=laneDivider(pr,i+1))??pr.lanes-1,0,pr.lanes-1);}
+  if(pointKeys.has(k))drag={kind:'vertex',p,q,r,k,i:0,before:snapState()};else if(k!=='roads')drag={kind:'shape',p,q,r,k,original:r.p.map(p=>[...p]),before:snapState()};else drag={kind:'pan',p,center:[...center]};present();draw();
+ }else{if(active!=='routes'){selection=null;present()}drag={kind:'pan',p,center:[...center]};draw()}
+};
+can.onpointermove=e=>{const p=point(e),q=world(p);$('coords').textContent='X '+fmt(q[0])+'   Z '+fmt(q[1]);if(!drag)return;if(dist(p,drag.p)<3&&!drag.moved)return;drag.moved=true;
+ if(drag.kind==='pan'){center=[drag.center[0]-(p[0]-drag.p[0])/scale,drag.center[1]-(p[1]-drag.p[1])/scale]}
+ else if(drag.kind==='shape'){drag.r.p=drag.original.map(a=>round([a[0]+q[0]-drag.q[0],a[1]+q[1]-drag.q[1]]));capture(drag.k,drag.r)}
+ else if(drag.kind==='vertex')movePoint(drag.k,drag.r,drag.i,q);
+ else if(drag.kind==='rotate'){const a=pts(drag.k,drag.r)[0],yaw=(Math.atan2(q[0]-a[0],a[1]-q[1])*180/Math.PI+360)%360;if(drag.k==='placements')drag.r.rotation=+fmt(yaw);else drag.r.tags[drag.k==='spawns'?'yaw':'direction']=fmt(yaw);capture(drag.k,drag.r)}
+ else if(drag.kind==='lane'){const {r,pr,i}=drag,v=[...(pr.customWidths||Array(pr.lanes).fill(pr.laneWidth))],delta=nearestSeg(q,r.p).off-laneDivider(pr,i),d=clamp(delta,Math.max(2-v[i-1],v[i]-8),Math.min(8-v[i-1],v[i]-2));v[i-1]+=d;v[i]-=d;try{setWidths(r,pr,v)}catch{}}
+ draw();
+};
+can.onpointerup=e=>{if(!drag)return;const d=drag;drag=null;if(d.kind==='task'&&!d.moved)return clickTask(world(point(e)));if(d.before&&d.moved){remember(d.before);rebuild();present();draw();msg('Neuložené zmeny')}else if(d.kind==='vertex'||d.kind==='lane'){present();draw()}};
+can.onpointercancel=()=>{if(drag?.before){project=drag.before;rebuild();present();draw()}drag=null};can.oncontextmenu=e=>e.preventDefault();
+function zoom(f,p=[w/2,h/2]){const a=world(p);scale=clamp(scale*f,.025,25);const b=world(p);center[0]+=a[0]-b[0];center[1]+=a[1]-b[1];draw()}
 can.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001),point(e))},{passive:false});
-$('zoomIn').onclick=()=>zoom(1.6);$('zoomOut').onclick=()=>zoom(1/1.6);$('fit').onclick=()=>{center=[-350,-400];scale=.12;draw()};
-$('layer').onchange=()=>{selected=null;task=null;present();draw()};
-$('find').onclick=()=>{const q=$('search').value.toLowerCase().trim();if(!q)return;for(const k of [currentLayer(),'stops','roads','buildings']){const row=rows(k).find(r=>r.tags?.name?.toLowerCase().includes(q)||r.id===q);if(row){center=[...pts(k,row)[0]];scale=Math.max(.5,scale);$('layer').value=k;selected={k,id:row.id};vertex=0;task=null;present();draw();return}}msg('Nenašlo sa.')};
-$('new').onclick=()=>{selected=null;task={kind:'add',points:[]};present();if(currentLayer()==='placements'){const a=project.assets.filter(a=>a.kind==='object');if(!a.length){task=null;return msg('Najprv importuj objekt GLB.')}const sel=document.createElement('select');a.forEach(k=>sel.append(new Option(k.name,k.id)));task.asset=sel.value;sel.onchange=()=>task.asset=sel.value;inspector.replaceChildren(sel);msg('Vyber model a klikni do mapy.')}else msg('Klikni na '+(currentLayer()==='stops'?'polohu zastávky.':'prvý bod.'));draw()};
-$('save').onclick=async()=>{try{project=await saveProject(project);dirty=false;msg('Uložené. V hre sa zmeny načítajú pri ďalšom otvorení.')}catch(e){msg(e.message)}};
-$('export').onclick=async()=>{try{project=await saveProject(project);dirty=false;await exportProject(project);msg('ZIP pripravený.')}catch(e){msg(e.message)}};
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-try{project=await getProject();map=applyEdits(await readMap(['roads','buildings','stops']),project);new ResizeObserver(resize).observe(can.parentElement);resize();msg('Mapa načítaná.')}catch(e){msg(e.message)}
+$('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').onclick=()=>{center=[-350,-400];scale=.105;draw()};
+$('select').onclick=()=>setMode('select');$('pan').onclick=()=>setMode('pan');$('new').onclick=addStart;$('finish').onclick=()=>{if(task?.points)create(task.points)};$('cancel').onclick=()=>{task=null;buttons();msg('Výber');draw()};
+$('undo').onclick=()=>applyHistory(true);$('redo').onclick=()=>applyHistory(false);
+$('hide').onclick=()=>{$('right').hidden=true;$('show').hidden=false};$('show').onclick=()=>{$('right').hidden=false;$('show').hidden=true};
+$('find').onclick=()=>{const q=$('search').value.toLowerCase().trim();if(!q)return;for(const k of [active,...layers.map(x=>x[0])]){const r=rows(k).find(a=>(a.tags?.name||'').toLowerCase().includes(q)||a.id===q);if(r){setActive(k);selection={k,id:r.id};vertex=0;lane=0;updateRoutePreview();const p=k==='routes'?routePreview?.stops[0]?.p:pts(k,r)[0];if(p){center=[...p];scale=Math.max(scale,1)}present();draw();return}}msg('Nenašlo sa.')};
+$('search').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+function validate(){
+ const p=validateProject(project);
+ for(const id of Object.keys(p.edits.roads)){const r=map.roads.find(a=>a.id===id);if(!r)continue;if(r.p.some((a,i)=>i&&dist(a,r.p[i-1])<.05))throw Error('Nulová dĺžka cesty '+id);if(r.tags['studio:lane_widths']&&!profile(r).customWidths)throw Error('Šírky pruhov nezodpovedajú vozovke '+id);}
+ // Verify only affected/new relations, preserving existing imperfect OSM data.
+ const changedRoads=new Set(Object.keys(p.edits.roads)),changedStops=new Set(Object.keys(p.edits.stops));
+ const checked=new Set(Object.keys(p.edits.routes));for(const r of map.routes)if(r.members.some(m=>changedRoads.has(m.ref)||changedStops.has(m.ref)))checked.add(r.id);
+ for(const v of routeCatalog(map))if(v.ids.length>2)throw Error('Skupina '+v.id+' má viac než 2 smery. Použi vlastný variant ID.');
+ for(const r of map.routes.filter(a=>checked.has(a.id)&&a.tags['studio:disabled']!=='yes')){if(!/^\d{1,3}$/.test(r.tags.ref||'')&&r.tags['studio:catalog'])throw Error('Neplatné číslo linky '+r.id);if(r.tags['studio:catalog']&&!/^[a-zA-Z0-9_-]{1,30}$/.test(r.tags['studio:catalog']))throw Error('Neplatná skupina linky');if(!r.tags.name)throw Error('Chýba názov trasy');try{makeLineRoute({...map},r.id)}catch(e){throw Error('Linka '+r.tags.ref+' · '+e.message)}}
+ if(!routeCatalog(map).some(a=>a.id==='10'&&a.ids.includes('13634389')&&a.ids.includes('13634388')))throw Error('Zácvik vyžaduje oba smery linky 10.');
+ return p;
+}
+async function save(){const p=validate();const latest=await getProject();latest.edits=p.edits;latest.placements=p.placements;project=await saveProject(latest);dirty=false;msg('Uložené · pri ďalšom otvorení hra načíta mapu.');return project}
+$('save').onclick=async()=>{try{await save()}catch(e){msg(e.message)}};$('export').onclick=async()=>{try{await exportProject(await save());msg('Projektový ZIP pripravený.')}catch(e){msg(e.message)}};
+$('load').onclick=()=>$('loadDialog').showModal();function load(p){remember();project=p;dirty=true;selection=null;task=null;rebuild();present();draw();buttons();$('loadDialog').close()}
+$('reload').onclick=async()=>{if(!dirty||confirm('Zahodiť neuložené zmeny?')){load(await getProject());dirty=false;msg('Uložený projekt načítaný.')}};
+$('backup').onclick=()=>download(project,'Martin_SIM_map_backup.json');$('file').onchange=async e=>{try{const p=validateProject(JSON.parse(await e.target.files[0].text()));if(!dirty||confirm('Nahradiť aktuálne mapové úpravy zálohou?')){load(p);msg('Záloha načítaná. Ulož ju pre hru.')}}catch(e){msg(e.message)}};
+$('restore').onclick=async()=>{if(confirm('Obnoviť publikovanú mapu? Úpravy vozového parku a importované modely zostanú.')){const published=validateProject(await (await fetch(releaseURL('data/project.json'))).json());load({...project,edits:published.edits,placements:published.placements.filter(a=>project.assets.some(b=>b.id===a.asset))});msg('Mapa obnovená. Ulož pre hru.')}};
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if(e.code==='Space'){space=true;e.preventDefault()}if(e.key==='Escape')$('cancel').click();if(e.key==='Enter'&&!$('finish').disabled)$('finish').click();if(e.ctrlKey&&e.key==='z'){e.preventDefault();applyHistory(true)}if(e.ctrlKey&&e.key==='y'){e.preventDefault();applyHistory(false)}if(e.ctrlKey&&e.key==='s'){e.preventDefault();$('save').click()}if(e.key==='Delete'&&selected())remove(selected(),selection.k)});
+window.addEventListener('keyup',e=>{if(e.code==='Space')space=false});window.addEventListener('blur',()=>space=false);window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+try{[project,base]=await Promise.all([getProject(),readMap()]);rebuild();layerUI();present();buttons();new ResizeObserver(resize).observe(can);resize();msg('Vyber prvok alebo ťahaj jeho body.');}catch(e){msg(e.message);console.error(e)}
+// Exposed as module exports for the automated editor harness, not a game API.
+export {paint,profile,setActive,create,selected,change,validate,applyHistory,updateRoutePreview,world,pos,addRouteStop};
+export const editorSnapshot=()=>({project:structuredClone(project),selection,route:routePreview&&{length:routePreview.length,stops:routePreview.stops},center,scale});

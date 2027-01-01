@@ -70,7 +70,7 @@ function makeNavigationRoute(data,from,to,name='Prejazd do vozovne',opts={}){
 function makeLineRoute(data,id,short=false){
  const rel=data.routes.find(r=>r.id===id);if(!rel)throw new Error('Chýba relácia autobusovej linky.');
  const ways=new Map(data.roads.map(r=>[r.id,r]));
- const members=rel.members.filter(m=>m.type==='w'&&!m.role&&ways.has(m.ref));
+ const members=rel.tags['studio:auto']==='yes'?[]:rel.members.filter(m=>m.type==='w'&&!m.role&&ways.has(m.ref));
  const stopsById=new Map(data.stops.map(s=>[(s.type==='way'?'w':'n')+s.id,s]));
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const graph=roadGraph(data);
@@ -86,6 +86,17 @@ function makeLineRoute(data,id,short=false){
   previous=p.at(-1);previousId=ids.at(-1);
  }
  function at(s){s=clamp(s,0,length);let lo=0,hi=segments.length-1;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(segments[mid].s<=s)lo=mid;else hi=mid-1;}let r=segments[lo],u=clamp(s-r.s,0,r.len);return {...r,s,x:r.x+r.tx*u,z:r.z+r.tz*u};}
+ if(rel.tags['studio:auto']==='yes'){
+  const ordered=rel.members.filter(m=>m.role.startsWith('stop')).map(m=>stopsById.get(m.type+m.ref)).filter(Boolean);
+  if(ordered.length<2)throw Error('Trasa potrebuje aspoň dve zastávky.');
+  segments=[];length=0;
+  for(let i=1;i<ordered.length;i++){
+   const snap=st=>graph.nodes.has(st.id)?st.id:graph.snap(st.p), leg=graph.path(snap(ordered[i-1]),snap(ordered[i]));
+   if(!leg?.length)throw Error('Nesúvislá trasa medzi '+ordered[i-1].tags.name+' a '+ordered[i].tags.name);
+   for(const e of leg)append(e.p,e.q,e.w);
+  }
+ }
+ if(!segments.length)throw Error('Trasa nemá cestné úseky.');
  const project=indexedRouteProjector(segments);
  let lastS=-1,stopRows=[],inferred=false;
  const mapped=rel.members.filter(m=>m.role.startsWith('stop')).map(m=>stopsById.get(m.type+m.ref)).filter(Boolean);
@@ -121,5 +132,14 @@ function routeCatalog(data){
  ['1','1 · okružná',['13637481']],['2','2 · okružná',['13637480']],['3','3 · okružná',['13637479']],['4','4 · okružná',['13637478']],['5','5 · okružná',['19309789']],['6','6 · okružná',['19306855']],
  ['9-1','9 · spoj 1',['13809543']],['9-3','9 · spoj 3',['13809542']],['9-5','9 · spoj 5',['13809541']]
  ];
- return rows.map(([id,label,ids,short])=>({id,label,ids,short:!!short}));
+ const present=new Map(data.routes.map(r=>[r.id,r]));
+ const catalog=rows.map(([id,label,ids,short])=>({id,label,ids:ids.filter(i=>present.has(i)&&present.get(i).tags['studio:disabled']!=='yes'&&(!present.get(i).tags['studio:catalog']||present.get(i).tags['studio:catalog']===id)),short:!!short})).filter(v=>v.ids.length);
+ for(const r of data.routes){if(r.tags['studio:disabled']==='yes'||!r.tags['studio:catalog'])continue;
+  const id=r.tags['studio:catalog'];let v=catalog.find(c=>c.id===id);
+  if(!v){v={id,label:r.tags.ref||id,ids:[],short:false};catalog.push(v);}
+  if(!v.ids.includes(r.id))v.ids.push(r.id);
+ }
+ return catalog;
 }
+
+globalThis.MartinRoutes={routeCatalog,makeLineRoute,roadGraph};

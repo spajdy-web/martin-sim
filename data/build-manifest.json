@@ -1,5 +1,5 @@
 {
-  "version": "0.10.025",
+  "version": "0.11.000",
   "order": [
     "src/engine/terrain.js",
     "src/engine/scenery.js",
@@ -12,6 +12,7 @@
     "src/buildings/landmarks.js",
     "src/buildings/industry.js",
     "src/engine/visuals.js",
+    "src/engine/editor-geometry.js",
     "src/engine/map-world.js",
     "src/engine/map-route.js",
     "src/vehicles/vehicle.js",
@@ -47,8 +48,9 @@
     "src/buildings/landmarks.js": "sha256-KeiHXhJbzRNj5nrzjz0ejLlsYgo+uOhB/W+joOI0Kh8=",
     "src/buildings/industry.js": "sha256-JMzasTKhiiITG0QQKVM3ge7NpXKjbtWfd5UYremhN18=",
     "src/engine/visuals.js": "sha256-uN7UTV1/MzF+ehfov8b2uQwQoUQPyUr2YJyxyDMjBos=",
-    "src/engine/map-world.js": "sha256-GzsdXxc4V9+DWXV8dQuH9wET1BZB4dzoJCd6JqZjF3U=",
-    "src/engine/map-route.js": "sha256-7IIqeJ6Ia70MUwqGh8PPPTRFsyVZUaiD93kfxt4w9Q0=",
+    "src/engine/editor-geometry.js": "sha256-kRqrPc03/6UUMJ3Vsq2M8nlRwCc1RXjhxp53mccZ+Cw=",
+    "src/engine/map-world.js": "sha256-MsA0wbMyXjFbM5wntbXofuJ1oYgnbQVlTZhtyR1lULw=",
+    "src/engine/map-route.js": "sha256-qvmbyMzYRwYnNWUbAyyVAS5nSUHIhYF2/2TlcugjTqE=",
     "src/vehicles/vehicle.js": "sha256-7On+2YBKY3UXwNtfROhRcD1X0+WYDlZ7IdemIPAjZdQ=",
     "src/vehicles/urbanway-r4-model.js": "sha256-zXLMqXSb68zlUaTrt7HtP6KhKzUqtwAXVclCiTeP9O0=",
     "src/vehicles/urbanway-r4.js": "sha256-t0m2NKCS2zomufNEuJGhsOXhS9t3l3xiAt5NsqntY7I=",
@@ -68,6 +70,6 @@
     "src/engine/startup-routes.js": "sha256-w1J6Pg7po9rMhuwLNUiBkpmOye0+Rc7kZbEysrc6Ms0=",
     "src/engine/startup-vehicles.js": "sha256-KIsCmEkssEFnfVWQerzhdy68ChUPNCF4FNypBktk5TM=",
     "src/engine/startup-environment.js": "sha256-6BAD0GCHDpc3sd2kgqRUn1E2CcUi3aZCMhZdJDsPKvI=",
-    "src/engine/game.js": "sha256-dep+rPWg3muC6BU2qHo9weRhfT/tstrCIYuhgtuWj/E="
+    "src/engine/game.js": "sha256-524jbWTohTUqXlRYWlRWEYw4LIdJjV9zk2wck5Cu4gk="
   }
 }

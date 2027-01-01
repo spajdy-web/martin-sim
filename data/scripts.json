@@ -10,6 +10,7 @@
   "src/buildings/landmarks.js",
   "src/buildings/industry.js",
   "src/engine/visuals.js",
+  "src/engine/editor-geometry.js",
   "src/engine/map-world.js",
   "src/engine/map-route.js",
   "src/vehicles/vehicle.js",
