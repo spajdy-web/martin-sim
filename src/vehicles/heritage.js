@@ -60,37 +60,27 @@ function cracks17(){
 }
 function rig17(parent,cfg,side){
  const T=THREE,h=cfg.historical,sor=cfg===BUS_CONFIG.sor,cross=cfg===BUS_CONFIG.crossway,w=h?.17:sor?.22:.21,height=h?.29:sor?.54:cross?.43:.46,base=new T.Group(),loose=new T.Group(),elbow=new T.Group(),head=new T.Group();
- const id=Object.keys(BUS_CONFIG).find(k=>BUS_CONFIG[k]===cfg)||'urbanway',profile=cockpitProfile22(id);
- const [x,y,z,span,extension]=side===-1?profile.left:profile.right;
- base.position.set(x,y,z);parent.add(base);base.add(loose);loose.add(elbow);
- // Mount plate intersects a real corner panel; both continuous arm sections reach the head.
- elbow.position.set(side*span*.45,0,extension*.55);elbow.add(head);head.position.set(side*span*.55,h?-.18:-.24,extension*.45);
- const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:0xaeb4b6,roughness:.35,metalness:.65});
+ const id=Object.keys(BUS_CONFIG).find(k=>BUS_CONFIG[k]===cfg)||'urbanway';
+ const [anchor,bend,hang,hfov,pitch]=mirrorProfile23(id,side);
+ base.position.fromArray(anchor);parent.add(base);base.add(loose);loose.add(elbow);
+ elbow.position.fromArray(bend);elbow.add(head);head.position.fromArray(hang);
+ const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:h?0xaeb4b6:0x282e30,roughness:.43,metalness:h?.65:.12});
  function box(g,name,x,y,z,a,b,c,mat=dark){const o=new T.Mesh(new T.BoxGeometry(a,b,c),mat);o.position.set(x,y,z);o.name=name;g.add(o);return o}
- const mount=box(base,'mount',0,0,0,.105,.122,.11,dark.clone()),arm=box(loose,'arm',side*span*.225,0,0,span*.45,.036,.042,metal),tip=box(elbow,'arm',side*span*.275,0,0,span*.55,.036,.042,metal);
- const stem=box(elbow,'arm',head.position.x,head.position.y*.5,0,.036,-head.position.y,.04,metal),housing=box(head,'housing',0,0,0,w,height,.078),face=box(head,'glass',0,0,.042,w-.017,height-.021,.009,new T.MeshStandardMaterial({color:0x91abb3,metalness:.22,roughness:.24}));
- function armBetween(o,a,b){o.position.copy(a).add(b).multiplyScalar(.5);o.scale.x=a.distanceTo(b)/o.geometry.parameters.width;o.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),b.clone().sub(a).normalize());}
- armBetween(arm,new T.Vector3(),elbow.position);
- armBetween(tip,new T.Vector3(),new T.Vector3(head.position.x,0,head.position.z));
- stem.position.z=head.position.z;
+ function link(g,a,b){const o=box(g,'arm',0,0,0,a.distanceTo(b)+.025,h?.028:.038,h?.028:.042,metal);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),b.clone().sub(a).normalize());return o}
+ const mount=box(base,'mount',0,0,0,.105,.122,.11,dark.clone());
+ const arm=link(loose,new T.Vector3(),elbow.position);
+ const corner=new T.Vector3(head.position.x,0,head.position.z);
+ const tip=link(elbow,new T.Vector3(),corner),stem=link(elbow,corner,head.position);
+ const housing=box(head,'housing',0,0,0,w,height,.078),face=box(head,'glass',0,0,.042,w-.017,height-.021,.009,new T.MeshStandardMaterial({color:0x91abb3,metalness:.22,roughness:.24}));
  const eye=driverEyeLocal21({vehicleId:id}),center=base.position.clone().add(elbow.position).add(head.position);
- // Bisect the ray to the driver and a rearward view down the outside of the bus.
- // A small outward aim leaves the vehicle flank on the inner edge of the mirror.
- const neutralQ=new T.Quaternion(),testCam=new T.PerspectiveCamera();
- const eyeWorld=parent.localToWorld(eye.clone()),flankWorld=parent.localToWorld(new T.Vector3(side*1.24,1.88,cfg.rear-.40));
- // Calibrate the actual mirror plane to place the rear flank at the inner edge
- // of its asymmetric frustum. The remaining view is the road and traffic.
- let lo=-.20,hi=.16;
- function aim(offset){
-  const back=new T.Vector3(side*offset,-.035,1).normalize();
-  const normal=eye.clone().sub(center).normalize().add(back).normalize();
-  neutralQ.setFromRotationMatrix(new T.Matrix4().lookAt(normal,new T.Vector3(),new T.Vector3(0,1,0)));
-  head.quaternion.copy(neutralQ);head.updateWorldMatrix(true,true);
-  reflectCamera20(testCam,{face},eyeWorld,300);testCam.updateMatrixWorld(true);
-  return side*flankWorld.clone().project(testCam).x;
- }
- for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(aim(mid)>.76)hi=mid;else lo=mid;}
- aim((lo+hi)/2);
+ // Centre ray obeys reflection law. Wide angle represents mildly convex mirror optics.
+ // Aim the inner part of the view toward the side skin, not through the vehicle interior.
+ const half=Math.tan(hfov*Math.PI/360);
+ const outward=half*.65-Math.max(.10,Math.abs(center.x)-1.25)/8;
+ const back=new T.Vector3(side*outward,pitch,1).normalize();
+ const normal=eye.clone().sub(center).normalize().add(back).normalize();
+ const neutralQ=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(normal,new T.Vector3(),new T.Vector3(0,1,0)));
+ head.quaternion.copy(neutralQ);
  const crack=new T.Mesh(new T.PlaneGeometry(w-.017,height-.021),cracks17());head.add(crack);crack.position.z=.048;
  let key='',drop=null;const nominal=new T.Vector3();face.updateWorldMatrix(true,false);parent.worldToLocal(face.getWorldPosition(nominal));
  function apply(d,adjust={yaw:0,pitch:0}){
@@ -103,7 +93,7 @@ function rig17(parent,cfg,side){
  if(!d.attached){drop=loose.clone();drop.traverse(o=>{if(o.isMesh&&o.material.map?.isRenderTargetTexture)o.visible=false});loose.updateWorldMatrix(true,false);loose.matrixWorld.decompose(drop.position,drop.quaternion,drop.scale);scene.add(drop);loose.visible=false;drop.userData.life=0;drop.userData.v=0}
  }
  function step(dt,s){if(!drop)return;let a=drop.userData;a.life+=dt;a.v+=dt*9.81;drop.position.y-=a.v*dt;if(drop.position.y<(s.y||0)+.1){drop.position.y=(s.y||0)+.1;a.v*=-.23}else{drop.rotation.x+=dt*5;drop.position.x+=dt*(Math.sin(s.yaw)*s.speed*.54+side);drop.position.z-=dt*Math.cos(s.yaw)*s.speed*.54}if(a.life>2.8){drop.removeFromParent();drop=null}}
- return {base,face,apply,step,loose,mount,nominal,crack,zones:[mount,arm,tip,stem,housing,face]};
+ return {base,face,apply,step,loose,mount,nominal,crack,hfov,zones:[mount,arm,tip,stem,housing,face]};
 }
 function physical17(old,dt){
  if(!vehicle.rigs||!s.damage||dt<=0)return;
@@ -126,7 +116,8 @@ function physical17(old,dt){
   rig.base.updateWorldMatrix(true,true);const inv=bus.matrixWorld.clone().invert();let best=0,impact,overlap=false;
   for(const part of rig.zones){
    const local=part.getWorldPosition(new T.Vector3()).applyMatrix4(inv),p=local.clone().applyMatrix4(prev),q=local.clone().applyMatrix4(now),a=part.geometry.parameters;
-   const radius=part.name==='arm'?Math.max(.024,a.width*.49):a.width*.49;
+   const axis=new T.Vector3(1,0,0).applyQuaternion(part.getWorldQuaternion(new T.Quaternion()));
+   const radius=part.name==='arm'?Math.max(.024,a.width*.49*Math.hypot(axis.x,axis.z)+.018):Math.max(a.width,a.depth)*.49;
    const vx=(q.x-p.x)/dt,vz=(q.z-p.z)/dt;
    function contact(dx,dz,r,hard,ux=0,uz=0){
     const dist=Math.hypot(dx,dz);if(dist>r+radius)return;overlap=true;

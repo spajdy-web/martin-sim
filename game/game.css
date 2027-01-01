@@ -53,3 +53,6 @@
 
 /* Historical cabs retain analogue instruments and use the existing optional navigation card. */
 .hud.cockpit.historic22 .instrument{display:flex!important}.hud.cockpit.historic22 .instrument .gauge{display:none!important}
+
+#mirror23Panel{position:fixed;z-index:96;bottom:max(12px,env(safe-area-inset-bottom));right:12px;width:min(330px,calc(100vw - 24px));padding:12px;background:#f8faf2;color:#16382a;border:1px solid #536e5b;box-shadow:0 4px 20px #0005;font-size:13px}
+#mirror23Panel.hidden{display:none}.mirror23Header,.mirror23Row{display:flex;align-items:center;gap:6px;margin:0 0 7px}.mirror23Header{justify-content:space-between}.mirror23Row button{flex:1;min-width:0;min-height:38px;margin:0;padding:7px 8px}#mirror23Panel button.active{background:#245d46;color:#fff}#mirror23Status{min-height:24px;padding:3px 0}#mirror23Panel small{color:#496354}#mirror23Panel button:disabled{opacity:.5}

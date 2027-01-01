@@ -142,7 +142,7 @@ for(const btn of document.querySelectorAll('[data-hold]')){const keys=touchKeys[
 $('recover18').onclick=()=>{if(playing&&!paused&&!s.done)rescue()};$('touchService').onclick=showDepotService;$('depotAction').onclick=showDepotService;$('touchPower').onclick=()=>{if(!s.engine)batteryCycle();else tell('Motor už beží.');};$('touchGear').onclick=()=>gearChange(s.gear===0?1:s.gear===1?-1:0);$('touchStation').onclick=toggleStation;$('touchPark').onclick=togglePark;$('touchDoors').onclick=()=>toggleDoor(0);$('touchOtherDoors').onclick=()=>changeDoors(otherDoors(s));$('touchAllDoors').onclick=()=>{if(doorControlAllowed(s,'Comma'))changeDoors(s.doors.map((_,i)=>i));};$('touchLights').onclick=()=>{if(s.battery){setLightMode(s,(s.lightMode+1)%3);updateHUD();}};$('touchInterior').onclick=()=>toggleInterior();$('touchDemand').onclick=demandToggle;$('touchPhotocell').onclick=photocellToggle;$('touchWarning').onclick=doorSignal;$('touchCenter').onclick=()=>s.steer=0;$('touchRetard').onclick=()=>changeRetarder(s,1);$('touchRetardDown').onclick=()=>changeRetarder(s,-1);$('touchDockToggle').onclick=()=>{$('touchControls').classList.toggle('dock-closed');};$('touchCam').onclick=()=>{view=view==='cockpit'?'external':'cockpit';updateHUD();};$('touchYL').onclick=()=>s.indicator=s.indicator===-1?0:-1;$('touchXR').onclick=()=>s.indicator=s.indicator===1?0:1;
 
 
-function goMenu(){persistCare();if(saved17){career=saved17;saved17=null}debug17=showBoards17=false;zones17();$('lab17').classList.add('hidden');if(vehicle.rigs)for(let r of Object.values(vehicle.rigs))r.apply(newDamage17()[1]);playing=false;paused=false;held.clear();touchHeld.clear();qUsed=aUsed=false;$('dialog').classList.add('hidden');$('hud').classList.add('hidden');$('menu').classList.remove('hidden');s=resetState($('vehicle').value);setStartPose();if(test17){setMode('free',true);}else if(!sessionCareer){setMode(menuMode21==='line'?'line':'free');}else if(['training','trial','depot','deadhead'].includes(mode))setMode('training');else updateSaved();}
+function goMenu(){hideMirrorPanel23();persistCare();if(saved17){career=saved17;saved17=null}debug17=showBoards17=false;zones17();$('lab17').classList.add('hidden');if(vehicle.rigs)for(let r of Object.values(vehicle.rigs))r.apply(newDamage17()[1]);playing=false;paused=false;held.clear();touchHeld.clear();qUsed=aUsed=false;$('dialog').classList.add('hidden');$('hud').classList.add('hidden');$('menu').classList.remove('hidden');s=resetState($('vehicle').value);setStartPose();if(test17){setMode('free',true);}else if(!sessionCareer){setMode(menuMode21==='line'?'line':'free');}else if(['training','trial','depot','deadhead'].includes(mode))setMode('training');else updateSaved();}
 function modal(html){$('modal').classList.remove('pc-device21');$('modal').innerHTML=html;$('dialog').classList.remove('hidden');held.clear();touchHeld.clear();qUsed=aUsed=false;if(playing)paused=true;}
 function closeModal(){if(playing&&s.done)return;$('dialog').classList.add('hidden');paused=false;held.clear();touchHeld.clear();qUsed=aUsed=false;}
 const controls=[['Ctrl + D / Backspace','Vrátiť na cestu'],['Q, Q','Batérie, potom motor'],['A, A','Motor, potom batérie vypnúť'],['↑ + Q / A','Plynový pedál: pridať / ubrať'],['↓ + Q / A','Brzdový pedál: pridať / ubrať'],['Pustiť šípku','Pedále sa vrátia na nulu'],['← / →','Jemné riadenie, volant zostáva natočený'],['S','Vycentrovať volant'],['W / E / R','Spiatočka / neutrál / vpred'],['Medzerník','Staničná brzda H (SOR: aktivuje funkciu, potom úplne stlač brzdu pri státí)'],['Ctrl + R','Ručná (parkovacia) brzda · červené R'],['T / Shift + T','Retardér o stupeň nahor / nadol (0–4)'],['Vľavo od X / X','Ľavá / pravá smerovka (fyzická poloha Y/Z)'],['Obe naraz','Výstražné svetlá'],['V','Povolenie dopytového otvárania (Crossway nemá dopyt)'],['Ctrl + V','SOR: automatické zatváranie dverí / fotobunka'],['N / M','Predné / ostatné dvere'],[', (čiarka)','Centrálne otvoriť / zatvoriť všetky dvere (okrem SOR a Crossway)'],['F1','Zapnúť / vypnúť kontextové klávesové tipy'],['F4','Diagnostika výkonu (FPS, geometrie, volania)'],['F3','Mapový režim: okraje, pruhy, dopravné uzly'],['Enter','Servis na Podháji (pri stojacom vozidle)'],['H','Klakson (podrž)'],['B','Dodatočný bzučiak; pred zatvorením je automatický'],['Ctrl + 1 až 4','Jednotlivé dvere pri státí (okrem SOR a Crossway)'],['1 / 2','Podrž: pohľad doľava / doprava'],['3 / 4','Podrž: detail ľavého / pravého zrkadla'],['3 / 4 + Ctrl + šípky','Jemné nastavenie zameraného zrkadla'],['3 / 4 + Ctrl + Home','Výrobné nastavenie zameraného zrkadla (bez opravy poškodenia)'],['L / Shift + L','Obrysové / stretávacie svetlá: stupeň hore / dole'],['Ctrl + L','Diaľkové svetlá pri stretávacích'],['I','Svetlá interiéru'],['C','Zmeniť kameru'],['Ťahanie / koliesko','Otáčanie a zoom vo vonkajšej kamere'],['P','Palubný počítač'],['G','Zobraziť trasu'],['Shift + D','Reset systémov vozidla pri státí, bez resetu linky'],['Backspace','Vrátiť autobus na cestu (penalizácia)'],['Esc','Pauza']];
@@ -151,7 +151,7 @@ $('helpBtn').onclick=$('helpGameBtn').onclick=showHelp;
 function showSettings(){modal('<h2>Nastavenia</h2><div class="settings-row"><label for="routeSetting">Vodiaca čiara trasy (iba linka)</label><input id="routeSetting" type="checkbox" '+(settings.route?'checked':'')+'></div><div class="settings-row"><label for="qualitySetting">Kvalita</label><select id="qualitySetting"><option value="auto">Vyvážená</option><option value="low">Výkon</option><option value="high">Detailná</option></select></div><div class="settings-row"><label for="effectsSetting">Bloom, svetelné kužele a farby</label><input id="effectsSetting" type="checkbox" '+(settings.effects!==false?'checked':'')+'></div><div class="settings-row"><label for="distanceSetting">Vzdialenosť vykresľovania</label><select id="distanceSetting"><option value="0">Podľa kvality</option><option value="350">350 m</option><option value="500">500 m</option><option value="650">650 m</option></select></div><div class="settings-row"><label for="mirrorSetting">Živé spätné zrkadlá</label><select id="mirrorSetting"><option value="normal">Normálne</option><option value="reduced">Znížené</option><option value="off">Vypnuté</option></select></div><div class="settings-row"><label for="trafficSetting">Okolitá premávka</label><input id="trafficSetting" type="checkbox" '+(settings.traffic?'checked':'')+'></div><div class="settings-row"><label for="soundSetting">Zvuk motora a znamení</label><input id="soundSetting" type="checkbox" '+(settings.sound?'checked':'')+'></div><button id="soundTest" class="secondary small" style="width:100%;margin-top:5px">Otestovať zvuk</button><button id="soundDirect" class="secondary small" style="width:100%;margin-top:5px">Priamy test prehrávača</button><div id="soundFeedback" class="note" style="margin:6px 0"></div><div class="settings-row"><label for="hintSetting">Kontextová nápoveda (F1)</label><input id="hintSetting" type="checkbox" '+(settings.hints?'checked':'')+'></div><p>Mapa vychádza z OSM. Výšky: Copernicus GLO-30, šírky a pruhy z OSM alebo typový odhad. Prejazdy a mosty sú zjednodušené.</p><button id="setSave">Uložiť a späť</button>');const audioStatus=()=>{const a=busAudio.status();return a.backend+' · '+a.state+' · '+a.ready+'/4 nahrávky'+(a.error?' · '+a.error:'');};$('soundFeedback').textContent=audioStatus();$('soundTest').onclick=async()=>{$('soundFeedback').textContent='Overujem prehrávanie…';const ok=await busAudio.test();if($('soundFeedback'))$('soundFeedback').textContent=(ok?'Testovací gong odoslaný. ':'Zvuk sa nepodarilo spustiť. ')+audioStatus();};$('soundDirect').onclick=async()=>{const ok=await busAudio.testDirect();if($('soundFeedback'))$('soundFeedback').textContent=(ok?'Priame prehrávanie spustené. ':'Priamy test zlyhal. ')+audioStatus();};$('qualitySetting').value=settings.quality;$('mirrorSetting').value=settings.mirrors;$('distanceSetting').value=String(settings.renderDistance||0);$('setSave').onclick=()=>{settings.route=$('routeSetting').checked;settings.quality=$('qualitySetting').value;settings.effects=$('effectsSetting').checked;settings.renderDistance=Number($('distanceSetting').value);settings.mirrors=$('mirrorSetting').value;settings.traffic=$('trafficSetting').checked;settings.sound=$('soundSetting').checked;settings.hints=$('hintSetting').checked;if(settings.sound)busAudio.init();saveSettings();closeModal();};}
 
 $('settingsBtn').onclick=showSettings;$('ticketAction').onclick=showTickets;
-function pause(){modal('<div class="pause-title"><h2>Jazda pozastavená</h2><span class="mini-chip">MARTIN SIM</span></div><p>Čas ani hodnotenie počas pauzy neplynú.</p><button id="resume">Pokračovať</button><button id="pauseSave20" class="secondary">Uložiť kariéru do súboru</button><button id="pauseSettings" class="secondary">Nastavenia</button><button id="pauseHelp" class="secondary">Ovládanie</button><button id="pausePC" class="secondary">Otvoriť palubný PC</button><button id="pausePerf" class="secondary">Diagnostika výkonu (F4)</button><button id="pauseDepot" class="secondary">Prejazd do vozovne</button><button id="pauseDebug" class="secondary">Diagnostika mapy (F3)</button><button id="pauseTouch" class="secondary">'+(touchEnabled?'Skryť dotyk':'Zapnúť dotyk')+'</button><button id="resetVehicle" class="secondary">Reset vozidla</button><button id="restart" class="secondary">Začať jazdu odznova</button><button id="menuReturn" class="secondary">Hlavné menu</button>');$('resume').onclick=closeModal;$('pauseSave20').onclick=exportCareer20;$('pauseSettings').onclick=showSettings;$('pauseHelp').onclick=showHelp;$('pausePC').onclick=showPerformanceMenu;$('pausePerf').onclick=()=>{togglePerformance();closeModal();};$('pauseDepot').onclick=beginDeadhead;$('pauseDebug').onclick=()=>{mapDebug=!mapDebug;debugAt=0;closeModal();};$('pauseTouch').onclick=()=>{showTouch(!touchEnabled);closeModal();};$('resetVehicle').onclick=()=>{closeModal();resetVehicle();};$('restart').onclick=()=>{if(mode==='deadhead'||mode==='line'&&!sessionCareer||mode==='free'&&sessionCareer){showPerformanceMenu();return;}startGame();};$('menuReturn').onclick=goMenu;}
+function pause(){hideMirrorPanel23();modal('<div class="pause-title"><h2>Jazda pozastavená</h2><span class="mini-chip">MARTIN SIM</span></div><p>Čas ani hodnotenie počas pauzy neplynú.</p><button id="resume">Pokračovať</button><button id="pauseSave20" class="secondary">Uložiť kariéru do súboru</button><button id="pauseSettings" class="secondary">Nastavenia</button><button id="pauseMirrors23" class="secondary">Nastaviť spätné zrkadlá</button><button id="pauseHelp" class="secondary">Ovládanie</button><button id="pausePC" class="secondary">Otvoriť palubný PC</button><button id="pausePerf" class="secondary">Diagnostika výkonu (F4)</button><button id="pauseDepot" class="secondary">Prejazd do vozovne</button><button id="pauseDebug" class="secondary">Diagnostika mapy (F3)</button><button id="pauseTouch" class="secondary">'+(touchEnabled?'Skryť dotyk':'Zapnúť dotyk')+'</button><button id="resetVehicle" class="secondary">Reset vozidla</button><button id="restart" class="secondary">Začať jazdu odznova</button><button id="menuReturn" class="secondary">Hlavné menu</button>');$('resume').onclick=closeModal;$('pauseSave20').onclick=exportCareer20;$('pauseSettings').onclick=showSettings;$('pauseMirrors23').onclick=openMirrorPanel23;$('pauseHelp').onclick=showHelp;$('pausePC').onclick=showPerformanceMenu;$('pausePerf').onclick=()=>{togglePerformance();closeModal();};$('pauseDepot').onclick=beginDeadhead;$('pauseDebug').onclick=()=>{mapDebug=!mapDebug;debugAt=0;closeModal();};$('pauseTouch').onclick=()=>{showTouch(!touchEnabled);closeModal();};$('resetVehicle').onclick=()=>{closeModal();resetVehicle();};$('restart').onclick=()=>{if(mode==='deadhead'||mode==='line'&&!sessionCareer||mode==='free'&&sessionCareer){showPerformanceMenu();return;}startGame();};$('menuReturn').onclick=goMenu;}
 $('pauseBtn').onclick=pause;
 function togglePark(){const r=toggleParking(s);if(r==='air')tell('Počkaj, kým oba vzduchové okruhy dosiahnu 7,5 bar.',true);else if(r==='engine')tell('Pri vypnutom motore musí byť ručná brzda zatiahnutá.',true);else if(r==='moving')tell('Ručnú brzdu ovládaj pri stojacom vozidle.',true);updateHUD();}
 function beginDeadhead(){
@@ -364,18 +364,50 @@ window.addEventListener('pointermove',e=>{if(!orbitPointers.has(e.pointerId)||vi
 });
 for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>{orbitPointers.delete(e.pointerId);orbitPinch=0;});
 window.addEventListener('wheel',e=>{if(playing&&!paused&&view==='external'&&e.target===world){orbitDistance=clamp(orbitDistance+e.deltaY*.014,8,42);e.preventDefault();}},{passive:false});
-function mirrorAdjustment22(id,side){return career.mirrorAdjustments?.[id]?.[side]||{yaw:0,pitch:0};}
-function mirrorKeys22(e,code){
- if(!playing||paused||view!=='cockpit'||!mirrorSide20())return false;
- if(code==='ControlLeft'||code==='ControlRight'){for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);return false;}
- if(!e.ctrlKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(code))return false;
- e.preventDefault();e.stopPropagation();for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);
- const side=mirrorSide20(),d=s.damage?.[side];if(!d?.attached)return true;
+// Driver preferences are separate from physical damage. Test studio stores its own
+// preferences in local settings, without changing the saved campaign.
+let mirrorPanelSide23=0;
+function mirrorAdjustment22(id,side){
+ const a=(test17?settings.mirrorAdjustments23?.[id]?.[side]:null)??career.mirrorAdjustments?.[id]?.[side];
+ return normalizeMirror22(a);
+}
+function changeMirror23(side,code){
+ if(!s.damage?.[side]?.attached)return false;
  const previous=mirrorAdjustment22(s.vehicleId,side),step=.0045;
  const next=code==='Home'?{yaw:0,pitch:0}:normalizeMirror22({yaw:previous.yaw+(code==='ArrowLeft'?step:code==='ArrowRight'?-step:0),pitch:previous.pitch+(code==='ArrowUp'?step:code==='ArrowDown'?-step:0)});
- career.mirrorAdjustments??={};(career.mirrorAdjustments[s.vehicleId]??={})[side]=next;persistCareer();return true;
+ if(test17){
+  settings.mirrorAdjustments23??={};(settings.mirrorAdjustments23[s.vehicleId]??={})[side]=next;
+  try{localStorage.setItem('martin.settings',JSON.stringify(settings));}catch(e){}
+ }else{career.mirrorAdjustments??={};(career.mirrorAdjustments[s.vehicleId]??={})[side]=next;persistCareer();}
+ if(mirrorPanelSide23)refreshMirrorPanel23();return true;
 }
-function mirrorSide20(){return held.has('Digit3')?-1:held.has('Digit4')?1:0}
+function mirrorKeys22(e,code){
+ if(!playing||view!=='cockpit'||!mirrorSide20()||paused&&!mirrorPanelSide23)return false;
+ if(code==='ControlLeft'||code==='ControlRight'){for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);return false;}
+ if(mirrorPanelSide23&&['Digit3','Digit4','Escape'].includes(code)){
+  e.preventDefault();e.stopPropagation();if(!e.repeat){if(code==='Escape')closeMirrorPanel23();else selectMirrorPanel23(code==='Digit3'?-1:1);}return true;
+ }
+ if(!e.ctrlKey||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(code))return false;
+ e.preventDefault();e.stopPropagation();for(const k of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'])held.delete(k);
+ changeMirror23(mirrorSide20(),code);return true;
+}
+function mirrorSide20(){return mirrorPanelSide23||(held.has('Digit3')?-1:held.has('Digit4')?1:0)}
+function refreshMirrorPanel23(){
+ const side=mirrorPanelSide23;if(!side)return;
+ const d=s.damage?.[side],a=mirrorAdjustment22(s.vehicleId,side);
+ $('mirror23L').classList.toggle('active',side===-1);$('mirror23R').classList.toggle('active',side===1);
+ $('mirror23Status').textContent=!d?.attached?'Zrkadlo je odtrhnuté. Potrebuje opravu.':(d.level?'Poškodené zrkadlo · ':'')+'H '+(a.yaw*180/Math.PI).toFixed(1)+'° / V '+(a.pitch*180/Math.PI).toFixed(1)+'°';
+ for(const id of ['mirror23Left','mirror23Right','mirror23Up','mirror23Down','mirror23Reset'])$(id).disabled=!d?.attached;
+ $('mirror23Enable').classList.toggle('hidden',settings.mirrors!=='off');
+}
+function selectMirrorPanel23(side){mirrorPanelSide23=side;refreshMirrorPanel23();}
+function hideMirrorPanel23(){mirrorPanelSide23=0;$('mirror23Panel').classList.add('hidden');}
+function closeMirrorPanel23(){hideMirrorPanel23();pause();}
+function openMirrorPanel23(){
+ if(!playing||s.done)return;
+ paused=true;view='cockpit';held.clear();touchHeld.clear();qUsed=aUsed=false;
+ $('dialog').classList.add('hidden');$('mirror23Panel').classList.remove('hidden');selectMirrorPanel23(-1);
+}
 function mirrorRange20(mode){
  const range=Number(settings.renderDistance)||(settings.quality==='low'?380:settings.quality==='high'?OSM_VIEW:560);
  return range*(mode==='reduced'?.25:.5);
@@ -385,16 +417,15 @@ function driverEye20(state,b){return b.localToWorld(driverEyeLocal21(state));}
 function reflectCamera20(cam,rig,eye,range){
  const T=THREE,face=rig.face,center=face.getWorldPosition(new T.Vector3()),q=face.getWorldQuaternion(new T.Quaternion());
  const n=new T.Vector3(0,0,1).applyQuaternion(q),up=new T.Vector3(0,1,0).applyQuaternion(q);
- center.addScaledVector(n,.0047);const distance=eye.clone().sub(center).dot(n);
- if(distance<.03)return false;
- cam.position.copy(eye).addScaledVector(n,-2*distance);cam.up.copy(up);cam.lookAt(cam.position.clone().add(n));cam.updateMatrixWorld(true);
- const g=face.geometry.parameters,near=distance+.001;
- let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
- for(const x of [-g.width/2,g.width/2])for(const y of [-g.height/2,g.height/2]){
-  const v=face.localToWorld(new T.Vector3(x,y,.0047)).applyMatrix4(cam.matrixWorldInverse);
-  const u=v.x*near/-v.z,w=v.y*near/-v.z;l=Math.min(l,u);r=Math.max(r,u);b=Math.min(b,w);t=Math.max(t,w);
- }
- cam.near=near;cam.far=range;cam.projectionMatrix.makePerspective(l,r,t,b,near,range);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();return true;
+ center.addScaledVector(n,.0047);const toEye=eye.clone().sub(center).normalize(),incidence=toEye.dot(n);
+ if(incidence<.025)return false;
+ // Single-view convex approximation: the real mirror normal controls the reflected
+ // chief ray, while per-mirror aperture models the wider angular coverage.
+ const ray=n.clone().multiplyScalar(2*incidence).sub(toEye).normalize();
+ const g=face.geometry.parameters,ratio=g.width/g.height,half=Math.tan((rig.hfov||20)*Math.PI/360);
+ cam.position.copy(center).addScaledVector(ray,.015);cam.up.copy(up);
+ cam.lookAt(cam.position.clone().add(ray));cam.near=.04;cam.far=range;cam.aspect=ratio;
+ cam.fov=2*Math.atan(half/ratio)*180/Math.PI;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);return true;
 }
 let headBlend20=0,headSide20=0;
 function renderDrivingWorld20(){
@@ -510,10 +541,13 @@ function tick(now){
  cpuTimes.render=performance.now()-stamp;perfTick(now,raw*1000);
 }
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();positionDashboard();renderer.setSize(innerWidth,innerHeight,false);});
+$('mirror23L').onclick=()=>selectMirrorPanel23(-1);$('mirror23R').onclick=()=>selectMirrorPanel23(1);
+for(const [id,code] of [['mirror23Left','ArrowLeft'],['mirror23Right','ArrowRight'],['mirror23Up','ArrowUp'],['mirror23Down','ArrowDown'],['mirror23Reset','Home']])$(id).onclick=()=>changeMirror23(mirrorPanelSide23,code);
+$('mirror23Close').onclick=closeMirrorPanel23;$('mirror23Enable').onclick=()=>{settings.mirrors='normal';saveSettings();refreshMirrorPanel23();};
 saveSettings();if(typeof PROJECT_DATA!=='undefined'&&typeof location!=='undefined'){
  const params=new URLSearchParams(location.search),id=params.get('test');if(id&&BUS_CONFIG[id]&&id!=='ikarus'){menuMode21='free';$('vehicle').value=id;setMode('free',true);$('vehicle').onchange()}
 }
 requestAnimationFrame(tick);window.martinReady=true;window.MartinLoading?.ready();updateMenuCareer();$('bootStatus').textContent=renderMode==='canvas'?'Úsporné 3D zobrazenie':'Pripravené na jazdu';
 // Small test/debug interface: read-only snapshot for automated testing, no cheat controls.
 window.addEventListener('pagehide',persistCare);
-window.martinSim={snapshot:()=>({performance:{...perfStats},state:structuredClone(s),variant:routeOption(),routeId:route.id,routeLength:TOTAL,stopCount:STOPS.length,map:{roads:MARTIN_DATA.roads.length,buildings:MARTIN_DATA.buildings.length,stops:MARTIN_DATA.stops.length,tiles:osmWorld.loaded.size,heightAMSL:Math.round((s.y||0)+350),waitingPeople:osmWorld.waitingCount(),stopAssets:osmWorld.stopAssets.length,bridges:osmWorld.roads.filter(r=>r.bridge).length,parking:osmWorld.parking.length,fuelStations:osmWorld.fuelStations.length,controls:osmWorld.controls.length,railCrossings:osmWorld.railwayCrossings.length,specialBuildings:osmWorld.buildings.filter(b=>b.special).length,aiBuses:busTraffic.buses.filter(Boolean).length},mode,paused,playing,audio:busAudio.status(),glance,mirrorFrames:cockpit.mirrorFrames(),trafficModels:ambientTraffic.cars.filter(Boolean).map(c=>c.model),aiBuses:busTraffic.buses.filter(Boolean).map(b=>({type:b.busType,line:b.route.line,next:b.route.stops[b.next]?.name,speed:b.speed,doors:b.doors,x:b.x,z:b.z,lod:b.lod,variant:b.variant,dir:b.dir,progress:b.progress})),trains:railTraffic.trains.map(t=>({cars:t.cars,path:t.path.id,progress:t.progress,dir:t.dir,lod:t.lod,speed:t.speed,dwell:t.dwell})),trafficCount:settings.traffic?ambientTraffic.cars.filter(Boolean).length:0,view,orbitAz,orbitDistance,career:{...career},projection:{...projection}}),mapAudit:()=>({stops:osmWorld.stopAssets.map(a=>({id:a.st.id,anchorId:a.anchorId,name:a.name,way:a.n.road.way,hw:a.n.road.hw,x:a.x,z:a.z})),lanes:osmWorld.roads.map(r=>({way:r.way,lanes:r.lanes,width:r.width,minWidth:Math.min(roadHalf(r,0),roadHalf(r,r.len))*2}))}),career:()=>({...career}),version:'0.10.022',renderer:()=>renderMode};
+window.martinSim={snapshot:()=>({performance:{...perfStats},state:structuredClone(s),variant:routeOption(),routeId:route.id,routeLength:TOTAL,stopCount:STOPS.length,map:{roads:MARTIN_DATA.roads.length,buildings:MARTIN_DATA.buildings.length,stops:MARTIN_DATA.stops.length,tiles:osmWorld.loaded.size,heightAMSL:Math.round((s.y||0)+350),waitingPeople:osmWorld.waitingCount(),stopAssets:osmWorld.stopAssets.length,bridges:osmWorld.roads.filter(r=>r.bridge).length,parking:osmWorld.parking.length,fuelStations:osmWorld.fuelStations.length,controls:osmWorld.controls.length,railCrossings:osmWorld.railwayCrossings.length,specialBuildings:osmWorld.buildings.filter(b=>b.special).length,aiBuses:busTraffic.buses.filter(Boolean).length},mode,paused,playing,audio:busAudio.status(),glance,mirrorFrames:cockpit.mirrorFrames(),trafficModels:ambientTraffic.cars.filter(Boolean).map(c=>c.model),aiBuses:busTraffic.buses.filter(Boolean).map(b=>({type:b.busType,line:b.route.line,next:b.route.stops[b.next]?.name,speed:b.speed,doors:b.doors,x:b.x,z:b.z,lod:b.lod,variant:b.variant,dir:b.dir,progress:b.progress})),trains:railTraffic.trains.map(t=>({cars:t.cars,path:t.path.id,progress:t.progress,dir:t.dir,lod:t.lod,speed:t.speed,dwell:t.dwell})),trafficCount:settings.traffic?ambientTraffic.cars.filter(Boolean).length:0,view,orbitAz,orbitDistance,career:{...career},projection:{...projection}}),mapAudit:()=>({stops:osmWorld.stopAssets.map(a=>({id:a.st.id,anchorId:a.anchorId,name:a.name,way:a.n.road.way,hw:a.n.road.hw,x:a.x,z:a.z})),lanes:osmWorld.roads.map(r=>({way:r.way,lanes:r.lanes,width:r.width,minWidth:Math.min(roadHalf(r,0),roadHalf(r,r.len))*2}))}),career:()=>({...career}),version:'0.10.023',renderer:()=>renderMode};

@@ -1,5 +1,6 @@
 export const ROOT=new URL('../',import.meta.url);
-export const VERSION='0.10.022';
+export const VERSION='0.10.023';
+export function releaseURL(path,revision=VERSION){const u=new URL(path,ROOT);u.searchParams.set('v',revision);return u;}
 export const FLEET_LIST=[['urbanway','Iveco Urbanway CNG',true],['sor','SOR NSG 12 CNG',true],['crossway','Irisbus Crossway LE 12M',true],['sm11','Karosa ŠM 11.1630',true],['ik08','Ikarus 280.08',true],['ik10','Ikarus 280.10',true]];
 export const defaultProject=()=>({format:'martin-sim-project',version:1,fleet:Object.fromEntries(FLEET_LIST.map(([id,,v])=>[id,{campaign:v,revision:'built-in'}])),edits:{roads:{},buildings:{},stops:{}},assets:[],placements:[]});
 const DB='martin-sim-studio-v1';
@@ -26,7 +27,7 @@ export function validateProject(raw){
  return p;
 }
 export async function getProject(){
- const res=await fetch(new URL('data/project.json',ROOT));if(!res.ok)throw Error('Projektové dáta sa nenačítali');
+ const res=await fetch(releaseURL('data/project.json'),{cache:'no-cache'});if(!res.ok)throw Error('Projektové dáta sa nenačítali');
  const base=validateProject(await res.json());
  let local;try{local=await io('project')}catch(e){console.warn('Lokálne úpravy nie sú dostupné',e)}
  return local?validateProject(local):base;
@@ -34,9 +35,9 @@ export async function getProject(){
 export async function resetProject(){await io('project',null);return getProject()}
 export async function saveProject(p){const v=validateProject(p);await io('project',v);return v}
 export async function putAsset(id,file,revision){await io('asset:'+id,{file,revision})}
-export async function getAsset(a){let value;try{value=await io('asset:'+a.id)}catch{}if(value?.file instanceof Blob&&value.revision===a.revision)return value.file;const r=await fetch(new URL(a.file,ROOT));if(!r.ok)throw Error('Chýba model '+a.name);return await r.blob()}
+export async function getAsset(a){let value;try{value=await io('asset:'+a.id)}catch{}if(value?.file instanceof Blob&&value.revision===a.revision)return value.file;const r=await fetch(releaseURL(a.file,a.revision));if(!r.ok)throw Error('Chýba model '+a.name);return await r.blob()}
 export const MAP_KEYS=['metadata','roads','buildings','stops','routes','trees','crossings','signals','landscape','streetProps','parkingAreas','fuelAreas','businesses','trafficSigns','railCrossings','specialPOIs','specialAreas'];
-export async function readMap(keys=MAP_KEYS){return Object.fromEntries(await Promise.all(keys.map(async k=>{const r=await fetch(new URL('data/map/'+k+'.json',ROOT));if(!r.ok)throw Error('Chýba mapa '+k);return [k,await r.json()]})))}
+export async function readMap(keys=MAP_KEYS){return Object.fromEntries(await Promise.all(keys.map(async k=>{const r=await fetch(releaseURL('data/map/'+k+'.json'));if(!r.ok)throw Error('Chýba mapa '+k);return [k,await r.json()]})))}
 export function applyEdits(map,p){for(const [k,changes] of Object.entries(p.edits)){if(!map[k])continue;const rows=new Map(map[k].map(a=>[a.id,a]));for(const [id,row] of Object.entries(changes))row?rows.set(id,row):rows.delete(id);map[k]=[...rows.values()]}return map}
 export function download(data,name,type='application/json'){const url=URL.createObjectURL(data instanceof Blob?data:new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 export const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
