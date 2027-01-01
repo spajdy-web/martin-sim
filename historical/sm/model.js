@@ -2,6 +2,26 @@
 const SM17= (() => {
 const T=THREE, PI=Math.PI, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dimensions={length:11.135,width:2.5,height:3.12,wheelbase:5.5,floor:.885,axles:[3.23,-2.27],doors:[{z:4.54,w:1.13},{z:.06,w:1.18},{z:-4.38,w:1.15}]};
+// 024: fixed-body mounting geometry in the model's own +Z-forward frame.
+const mirrorMounts24={"-1":[[1.211,2.08,5.17],[0.2,0.04,-0.01],[0.139,0.02,0],20,-0.085],"1":[[-1.205,2.16,5.130000000000001],[-0.19,0.02,0],[-0.115,0,0],24,-0.1]};
+function mirrorProfile24(side){const [a,b,c,f,p]=mirrorMounts24[side];return [[-a[0],a[1],-2.27-a[2]],[-b[0],b[1],-b[2]],[-c[0],c[1],-c[2]],f,p]}
+function addMirrors24(root){
+ const dark=new T.MeshStandardMaterial({color:0x202428,roughness:.53}),metal=new T.MeshStandardMaterial({color:0xaeb4b6,roughness:.43,metalness:.65}),glass=new T.MeshStandardMaterial({color:0x91abb3,metalness:.22,roughness:.24});
+ const eye=new T.Vector3(...[-0.66, 2.13, -6.49]),flip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI);
+ function box(p,name,pos,size,mat){const m=new T.Mesh(new T.BoxGeometry(...size),mat);m.name=name;m.position.fromArray(pos);p.add(m);return m}
+ function link(p,a,b){const d=b.clone().sub(a);if(d.length()<.001)return;const m=box(p,'arm',a.clone().add(b).multiplyScalar(.5).toArray(),[d.length()+.025,.028,.028],metal);m.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),d.normalize())}
+ for(const side of [-1,1]){
+  const [a,b,c,f,p]=mirrorMounts24[side],g=new T.Group();g.name='Mirror_'+side;g.position.fromArray(a);root.add(g);box(g,'mount',[0,0,0],[.105,.122,.11],dark);
+  const el=new T.Vector3(...b),tip=el.clone().add(new T.Vector3(c[0],0,c[2])),head=el.clone().add(new T.Vector3(...c));link(g,new T.Vector3(),el);link(g,el,tip);link(g,tip,head);
+  const h=new T.Group();h.name='Mirror_head';h.position.copy(head);g.add(h);
+  const center=g.position.clone().add(head).applyQuaternion(flip);center.z+=-2.27;
+  const half=Math.tan(f*Math.PI/360),out=half*.65-Math.max(.10,Math.abs(center.x)-1.25)/8;
+  const n=eye.clone().sub(center).normalize().add(new T.Vector3(side*out,p,1).normalize()).normalize().applyQuaternion(flip);
+  h.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(n,new T.Vector3(),new T.Vector3(0,1,0)));
+  box(h,'housing',[0,0,0],[.17,.29,.078],dark);box(h,'glass',[0,0,.042],[.153,.269,.009],glass);
+ }
+ root.userData.mirrorMounts24=mirrorMounts24;
+}
 function make(lod=0){
 const hi=lod===0, med=lod<=1, fine=lod<=2, seg=[20,12,8,6][lod], steps=[6,3,2,1][lod];
 const root=new T.Group(); root.name='Karosa_SM11_1630_v3_LOD'+lod;
@@ -125,7 +145,8 @@ if(lod===3){
  control.steer=[];for(let i=0;i<2;i++)for(let s of [-1,1]){let w=group((i?'Rear':'Front')+'_Wheel_'+(s>0?'R':'L'),axleGroup);w.position.set(s*.993,.51,dimensions.axles[i]);if(!i)control.steer.push(w);cylinder(w,0,0,0,.51,.25,tire,'x',.51,8);let r=m(w,new T.CircleGeometry(.27,8),rim,s*.129,0,0);r.rotation.y=s*PI/2}
  batch(root);cleanGeometry(root);correctHandedness(root);
  root.userData={dimensions,seatCount:0,lod,forward:'+Z',up:'+Y',right:'-X',left:'+X',revision:3,doorLeaves:[3,4,4]};
- let counts={triangles:0,meshes:0,vertices:0};root.traverse(o=>{if(o.isMesh){counts.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;counts.vertices+=o.geometry.attributes.position.count;counts.meshes++}});
+ addMirrors24(root);
+let counts={triangles:0,meshes:0,vertices:0};root.traverse(o=>{if(o.isMesh){counts.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;counts.vertices+=o.geometry.attributes.position.count;counts.meshes++}});
  function applyFar(s){cream.color.setHex(s.livery===1?0xe6d7b4:0xe8d8ae);paint.color.setHex(s.livery===1?0x68724a:0xb72d24);applyDoors(s);for(let a of control.steer)a.rotation.y=-(s.steer||0)*.43;lampOff.emissiveIntensity=s.low||s.high?2:0;tailOff.emissiveIntensity=s.marker||s.low||s.high?1.6:0;brakeOff.emissiveIntensity=s.brake?2.2:0;turnOff[0].emissiveIntensity=(s.left||s.hazard)&&s.blink?2:0;turnOff[1].emissiveIntensity=(s.right||s.hazard)&&s.blink?2:0}
  return {root,control,counts,luminous:{},lightPoints:{},apply:applyFar,material:{cream,paint}};
 }
@@ -349,6 +370,7 @@ function batch(g,recursive=true){if(recursive)g.children.filter(x=>x.isGroup).fo
 for(const g of sal.children.filter(x=>x.name.startsWith('Passenger_seat_'))){g.updateMatrix();for(let o of [...g.children]){o.applyMatrix4(g.matrix);sal.add(o)}sal.remove(g)}
 batch(root);cleanGeometry(root);correctHandedness(root);
 root.userData={dimensions,seatCount,lod,forward:'+Z',up:'+Y',right:'-X',left:'+X',revision:3,doorLeaves:[3,4,4]};
+addMirrors24(root);
 let counts={triangles:0,meshes:0,vertices:0};
 root.traverse(o=>{if(o.isMesh){counts.triangles+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3;counts.vertices+=o.geometry.attributes.position.count;counts.meshes++}});
 function livery(n){cream.color.setHex(n===1?0xe6d7b4:0xe8d8ae);paint.color.setHex(n===1?0x68724a:0xb72d24)}
@@ -367,5 +389,5 @@ function apply(s,dt=1){livery(s.livery||0);applyDoors(s);
 for(const light of Object.values(lightPoints))light.pos.x*=-1;
 return {root,control,counts,luminous,lightPoints,apply,material:{cream,paint}};
 }
-return {make,dimensions};
+return {make,dimensions,mirrorProfile24};
 })();
