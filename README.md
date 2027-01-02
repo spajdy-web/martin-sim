@@ -1,4 +1,4 @@
-# Martin SIM 0.11.002 · Route Variants & Qualification Update
+# Martin SIM 0.11.003 · Traffic Control & Lane Tools Update
 
 [Linkové varianty, zácvik a QA](docs/028/QA.md) · [Predchádzajúce úpravy mapy](docs/027/QA.md)
 
@@ -82,6 +82,10 @@ Existujúce herné skripty sú oddelené podľa domény, no stále zdieľajú z�
 
 Mapové podklady: © OpenStreetMap contributors (ODbL, https://www.openstreetmap.org/copyright), Copernicus DEM GLO-30. Zachované pôvodné atribúcie aj licencia Three.js v vendor/.
 
-## Aktualizácia a cache (0.11.002)
+## Aktualizácia a cache (0.11.003)
 
-Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.11.002. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest27.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
+Nahraj všetky súbory aktualizačného ZIP-u naraz, vrátane data/build-manifest.json. Po dokončení Pages deploymentu otvor /game/?v=0.11.003. Pri prvom prechode zo starej cache môže byť potrebné raz obnoviť stránku; nemaž uloženú kampaň. Herné skripty majú verziované URL aj SRI SHA-256 podľa manifestu. Pri zmene herných skriptov na vývojovej vetve regeneruj manifest príkazom python3 tools/manifest29.py a skontroluj ho cez --check. Pri ďalšom vydaní aktualizuj aj verziu v generátore, načítavači, HTML a v spoločných importoch.
+
+## 0.11.003 — Semafory a pruhy
+Podrobný postup editácie radičov, fázovania, nočného blikania, priradenia pruhov, priechodov, automatických značiek a vyhradených BUS pruhov: [QA a návod](docs/029/QA.md).
+Automatické značky: na novej mapovej revízii najprv spusti hru, následne obnov editor, ktorý načíta aktuálny inventár.

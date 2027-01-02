@@ -1,5 +1,5 @@
 {
-  "version": "0.11.002",
+  "version": "0.11.003",
   "order": [
     "src/engine/terrain.js",
     "src/engine/scenery.js",
@@ -13,6 +13,7 @@
     "src/buildings/industry.js",
     "src/engine/visuals.js",
     "src/engine/editor-geometry.js",
+    "src/engine/signal-program.js",
     "src/engine/map-world.js",
     "src/engine/map-route.js",
     "src/vehicles/vehicle.js",
@@ -47,17 +48,18 @@
     "src/buildings/neighborhood-assets.js": "sha256-WB2WdovfVKRqJGprlTfEvBuVMpKK8stwmmmqnOt1d6Q=",
     "src/buildings/landmarks.js": "sha256-KeiHXhJbzRNj5nrzjz0ejLlsYgo+uOhB/W+joOI0Kh8=",
     "src/buildings/industry.js": "sha256-JMzasTKhiiITG0QQKVM3ge7NpXKjbtWfd5UYremhN18=",
-    "src/engine/visuals.js": "sha256-uN7UTV1/MzF+ehfov8b2uQwQoUQPyUr2YJyxyDMjBos=",
+    "src/engine/visuals.js": "sha256-klIZkv+IN1IR7/DUYi2hPJHnyTBvKY0oSnyGuirWHgM=",
     "src/engine/editor-geometry.js": "sha256-xemJqH5+Gu+kuYHHqI+QMbSKnO5CNtRcn28sVUbHTTs=",
-    "src/engine/map-world.js": "sha256-c1z0VrFDOiaIRyf6ae+Ow2x6g20Sypj9y4mzdRbqMno=",
+    "src/engine/signal-program.js": "sha256-n4dPC3Yj0UgyJZX77K4C7rBKN9yjeTM/rcA6sYz0KHk=",
+    "src/engine/map-world.js": "sha256-uiS5nf0Y1mEzQ0fydX80mWK2raoBoatRwyxdfQaJEkI=",
     "src/engine/map-route.js": "sha256-osuSK6UtP7/j7CMUJi+IqmgS4njEvMYwamj9BkmESsQ=",
     "src/vehicles/vehicle.js": "sha256-7On+2YBKY3UXwNtfROhRcD1X0+WYDlZ7IdemIPAjZdQ=",
     "src/vehicles/urbanway-r4-model.js": "sha256-zXLMqXSb68zlUaTrt7HtP6KhKzUqtwAXVclCiTeP9O0=",
     "src/vehicles/urbanway-r4.js": "sha256-t0m2NKCS2zomufNEuJGhsOXhS9t3l3xiAt5NsqntY7I=",
     "src/vehicles/crossway.js": "sha256-fEElfYNS47BZ3zYkcl8/xTBe03Ofr8y1DJ9dmVB7HCY=",
     "src/vehicles/sor.js": "sha256-owI8e17BuaPbtyMsVdWpiDa0vGYi9uOBP2Lq0PoP1cE=",
-    "src/engine/traffic.js": "sha256-qBzaKk5aPKY9WAhTh1w7GAx0sYhoAKGk/Ee+jKps1b4=",
-    "src/engine/bus-traffic.js": "sha256-rGAToyJvcsPhyMIQCuSaN04UO7szEidYrPjF2k4ywR8=",
+    "src/engine/traffic.js": "sha256-5XZzd9f1xBhhGchXazH54zDQP5JB0wxZjkxIri/D68g=",
+    "src/engine/bus-traffic.js": "sha256-lp1kJKzDAmUElKQrxONpK6tEXr+3T1V2R5As4jtx44Y=",
     "src/engine/rail-traffic.js": "sha256-X9M//26G2SnxYwfqFdsDiKIuB02tYlRSRDoupU2WW9o=",
     "src/engine/fallback.js": "sha256-WwbiieqLIkL5E1an/JJKwtQIrgKQoNigfvQunTuAOQY=",
     "src/sounds/audio.js": "sha256-0rCMyIpOs2MVARIfHKZsqoDD/Y0PL5k5QJOGFKa5bMw=",
@@ -70,6 +72,6 @@
     "src/engine/startup-routes.js": "sha256-/6yf0Gk/1nvJv0HjtUvV8Ra9+dJdtr2Yum5znJVUCBk=",
     "src/engine/startup-vehicles.js": "sha256-KIsCmEkssEFnfVWQerzhdy68ChUPNCF4FNypBktk5TM=",
     "src/engine/startup-environment.js": "sha256-6BAD0GCHDpc3sd2kgqRUn1E2CcUi3aZCMhZdJDsPKvI=",
-    "src/engine/game.js": "sha256-Ihd1YVPIej5cP9VixKA17+l0xxrlcBWfOysDXgR1+mA="
+    "src/engine/game.js": "sha256-8YtzRaYySdiuiDbcu0XwGw0grIs27r3nyZFo7LKOy1o="
   }
 }

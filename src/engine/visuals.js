@@ -82,3 +82,20 @@ function makeWeatherSky(){
  const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,uniforms:{day:{value:textures[0]},night:{value:night[0]},light:{value:1}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D day;uniform sampler2D night;uniform float light;void main(){gl_FragColor=mix(texture2D(night,v),texture2D(day,v),light);\n#include <colorspace_fragment>\n}'});
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1600,32,16),mat);mesh.renderOrder=-10000;mesh.frustumCulled=false;return {mesh,update(camera,d,seed){mesh.position.copy(camera.position);const i=(seed>>>0)%3;mat.uniforms.day.value=textures[i];mat.uniforms.night.value=night[i];mat.uniforms.light.value=d;}};
 }
+
+// Reusable black silhouettes on the physical signal lenses.
+const pedestrianSignalCache=new Map();
+function pedestrianSignalMaterial(state,kind='pedestrian'){
+ const key=kind+state;if(pedestrianSignalCache.has(key))return pedestrianSignalCache.get(key);
+ const cv=document.createElement('canvas');cv.width=cv.height=64;const c=cv.getContext('2d');c.fillStyle=c.strokeStyle='#000';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';
+ if(kind==='cycle'){for(const x of [16,49]){c.beginPath();c.arc(x,44,10,0,Math.PI*2);c.stroke()}c.beginPath();c.moveTo(16,44);c.lineTo(26,21);c.lineTo(37,44);c.lineTo(16,44);c.moveTo(37,44);c.lineTo(49,44);c.lineTo(39,18);c.lineTo(48,18);c.stroke();}
+ else {c.beginPath();c.arc(32,12,5,0,7);c.fill();c.beginPath();c.moveTo(32,21);c.lineTo(32,38);c.moveTo(32,23);c.lineTo(19,34);c.moveTo(32,23);c.lineTo(46,state==='red'?34:28);c.moveTo(32,38);c.lineTo(state==='red'?26:16,54);c.moveTo(32,38);c.lineTo(state==='red'?38:49,52);c.stroke();}
+ const tex=new THREE.CanvasTexture(cv),mat=new THREE.MeshBasicMaterial({map:tex,color:0x000000,transparent:true,depthWrite:false,toneMapped:false,fog:false});tex.userData.shared=true;mat.userData.shared=true;pedestrianSignalCache.set(key,mat);return mat;
+}
+function drawExtraTrafficSign(c,kind){const red='#bd332f',blue='#285b9c',white='#fff',black='#202523';const circle=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()};const text=(t,x,y,size,color=black)=>{c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px Arial';c.fillText(t,x,y)};
+ if(['warning','roadworks','narrow','children'].includes(kind)){c.fillStyle=red;c.beginPath();c.moveTo(64,3);c.lineTo(125,121);c.lineTo(3,121);c.closePath();c.fill();c.fillStyle=white;c.beginPath();c.moveTo(64,25);c.lineTo(105,108);c.lineTo(23,108);c.closePath();c.fill();if(kind==='warning')text('!',64,78,59);else if(kind==='narrow'){c.strokeStyle=black;c.lineWidth=8;c.beginPath();c.moveTo(45,99);c.lineTo(55,57);c.moveTo(83,99);c.lineTo(73,57);c.stroke()}else{circle(60,58,7,black);c.strokeStyle=black;c.lineWidth=7;c.beginPath();c.moveTo(60,66);c.lineTo(71,82);c.lineTo(62,101);c.moveTo(71,82);c.lineTo(87,101);c.moveTo(63,73);c.lineTo(43,83);c.stroke();if(kind==='roadworks'){c.lineWidth=3;c.beginPath();c.moveTo(43,83);c.lineTo(35,104);c.stroke();}else circle(84,69,6,black)}return;}
+ if(['parking','buslane','oneway','cycleway'].includes(kind)){c.fillStyle=blue;c.fillRect(3,3,122,122);if(kind==='parking')text('P',64,64,92,white);else if(kind==='buslane')text('BUS',64,75,47,white);else if(kind==='oneway'){text('↑',64,63,105,white)}else{text('↔',64,64,80,white)}return;}
+ if(kind==='roundabout'){circle(64,64,61,blue);text('⟳',64,64,98,white);return;}
+ circle(64,64,61,kind==='endlimit'?black:red);circle(64,64,48,kind==='noentry'?red:white);
+ if(kind==='noentry'){c.fillStyle=white;c.fillRect(22,51,84,26);}else if(kind==='noovertaking'){for(const [i,x] of [43,84].entries()){c.fillStyle=i?black:red;c.fillRect(x-13,45,26,42);c.fillRect(x-16,64,32,14);c.fillRect(x-11,36,22,12);}}else if(kind==='endlimit'){c.strokeStyle=black;c.lineWidth=6;for(let i=-16;i<=16;i+=8){c.beginPath();c.moveTo(23+i,105);c.lineTo(105+i,23);c.stroke()}}
+}

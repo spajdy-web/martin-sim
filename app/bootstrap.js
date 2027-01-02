@@ -1,8 +1,8 @@
-import * as THREE from '../vendor/three.module.js?v=0.11.002';
-import * as simulation from '../src/engine/simulation.mjs?v=0.11.002';
-import * as ProjectAPI from '../shared/project.js?v=0.11.002';
-import {loadGLB} from '../shared/glb.js?v=0.11.002';
-import {readVehiclePackage} from '../shared/vehicle-package.js?v=0.11.002';
+import * as THREE from '../vendor/three.module.js?v=0.11.003';
+import * as simulation from '../src/engine/simulation.mjs?v=0.11.003';
+import * as ProjectAPI from '../shared/project.js?v=0.11.003';
+import {loadGLB} from '../shared/glb.js?v=0.11.003';
+import {readVehiclePackage} from '../shared/vehicle-package.js?v=0.11.003';
 async function models25(project){
  if(project.sorPackage)try{
   const {meta,pairs}=await readVehiclePackage(await ProjectAPI.getAsset(project.sorPackage));
@@ -11,7 +11,7 @@ async function models25(project){
  }catch(e){console.warn('Používam vstavaný SOR R2. Balík sa nenačítal.',e)}
  return Promise.all(['sor','sor_mid','sor_far','sor_low'].map(async k=>[k,new Uint8Array(await get('assets/vehicles/'+k+'.glb','arrayBuffer'))]));
 }
-const root=ProjectAPI.ROOT,VERSION='0.11.002';
+const root=ProjectAPI.ROOT,VERSION='0.11.003';
 const releaseURL=path=>ProjectAPI.releaseURL(path);
 async function get(path,kind='json'){const res=await fetch(releaseURL(path));if(!res.ok)throw Error('Chýba '+path);return await res[kind]()}
 async function script(path,manifest){
@@ -28,7 +28,7 @@ try{
  document.getElementById('bootStatus').textContent='Načítavam mapu a vozidlá…';
  const [{project,map,info},terrain]=await Promise.all([ProjectAPI.loadMapProject(),get('data/terrain.json')]);
  document.getElementById('mapStatus').textContent='Mapa '+info.revision.slice(0,8)+' · '+info.edits+' úprav · '+info.placements+' objektov';
- const f=document.getElementById('mapFile');f.onchange=async()=>{try{const next=ProjectAPI.validateProject(JSON.parse(await f.files[0].text()));if(!confirm('Načítať úpravy mapy zo zálohy? Kariéra sa nezmení.'))return;project.edits=next.edits;project.placements=next.placements.filter(p=>project.assets.some(a=>a.id===p.asset));await ProjectAPI.saveProject(project);location.reload()}catch(e){alert('Mapa nebola načítaná: '+e.message)}};
+ const f=document.getElementById('mapFile');f.onchange=async()=>{try{const next=ProjectAPI.validateProject(JSON.parse(await f.files[0].text()));if(!confirm('Načítať úpravy mapy zo zálohy? Kariéra sa nezmení.'))return;project.edits=next.edits;project.signalPrograms=next.signalPrograms;project.controlOverrides=next.controlOverrides;project.placements=next.placements.filter(p=>project.assets.some(a=>a.id===p.asset));await ProjectAPI.saveProject(project);location.reload()}catch(e){alert('Mapa nebola načítaná: '+e.message)}};
  
  const order=manifest.order;if(!Array.isArray(order)||order.at(-1)!=='src/engine/game.js')throw Error('Neplatné poradie modulov.');
  await window.MartinLoading.stage(.20,'Mapa a výškové dáta načítané');

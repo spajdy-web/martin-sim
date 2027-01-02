@@ -71,20 +71,20 @@ function buildBusTraffic(world,scene,catalog,lineRoute){
   history.clear();for(const b of buses)if(b)history.set(b.index,carSection(b));
   const parts=busSections(s),cam=camera?.position||s,nearbyVehicles=[...cars,...buses];let builds=0;
   for(let i=0;i<count;i++){
-   let b=buses[i],m=pool[i];if(!b){hide(m);continue;}
+   let b=buses[i],m=pool[i];if(!b){hide(m);continue;}b.lastTime=time;if(b.crashAt!==undefined&&time-b.crashAt>10&&(Math.hypot(b.x-s.x,b.z-s.z)>55||time-b.crashAt>30)){buses[i]=null;hide(m);continue;}
    const st=b.route.stops[b.next],remain=st?st.s-b.progress:Infinity,fx=Math.sin(b.yaw),fz=-Math.cos(b.yaw);
    const p=b.route.at(b.progress),next=b.route.at(Math.min(b.route.length,b.progress+13)),turn=Math.acos(clamp(p.tx*next.tx+p.tz*next.tz,-1,1));
-   let target=Math.min(13.5,(parseInt(p.profile.maxspeed)||50)/3.6,turn>.60?5.0:turn>.35?9.0:13.5);
+   let target=Math.min(13.5,(laneSpeedAt(world.nearest(b.x,b.z,12,b.y)))/3.6,turn>.60?5.0:turn>.35?9.0:13.5);
    if(st)target=Math.min(target,Math.sqrt(Math.max(0,2*1.35*(remain-.45))));
    let nearestAhead=Infinity;for(const part of parts){const dx=part.x-b.x,dz=part.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&lat<2.8&&Math.abs((s.y||0)-b.y)<2.4)nearestAhead=Math.min(nearestAhead,along-b.length/2-part.halfL);}
    if(nearestAhead<28)target=Math.min(target,Math.max(0,s.speed*Math.cos(s.yaw-b.yaw)+(nearestAhead-4)*.36));
    for(const other of nearbyVehicles){if(!other||other===b||Math.abs(other.y-b.y)>2.6)continue;let dx=other.x-b.x,dz=other.z-b.z,along=dx*fx+dz*fz,lat=Math.abs(-fz*dx+fx*dz);if(along>0&&along<35&&lat<2.5)target=Math.min(target,Math.max(0,other.speed*Math.max(0,Math.cos(other.yaw-b.yaw))+(along-b.length/2-other.length/2-3.2)*.38));}
-   const scanDist=Math.hypot(b.x-s.x,b.z-s.z);if(time>=(b.scanAt||0)){b.ctl=world.controlAhead(b.x,b.z,fx,fz,48,b.y);b.scanAt=time+(scanDist<60?.10:scanDist<180?.25:.55);}const ctl=b.ctl;if(ctl){const c=ctl.control,dist=(c.x-b.x)*fx+(c.z-b.z)*fz-6.1;let stop=false;if(c.kind==='signal'||c.kind==='rail')stop=['red','redamber'].includes(world.signalState(c,time))||world.signalState(c,time)==='amber'&&dist>b.speed*b.speed/4;else if(c.kind==='stop'&&b.servedControl!==c.id){stop=true;if(dist<1.6&&b.speed<.3){b.controlWait+=dt;if(b.controlWait>1){b.servedControl=c.id;stop=false;}}}if(stop)target=Math.min(target,Math.sqrt(Math.max(0,2*1.4*(dist-.3))));}else{b.servedControl=null;b.controlWait=0;}
+   const scanDist=Math.hypot(b.x-s.x,b.z-s.z);if(time>=(b.scanAt||0)){b.ctl=world.controlAhead(b.x,b.z,fx,fz,48,b.y,{bus:true});b.scanAt=time+(scanDist<60?.10:scanDist<180?.25:.55);}const ctl=b.ctl;if(ctl){const c=ctl.control,dist=(c.x-b.x)*fx+(c.z-b.z)*fz-6.1;let stop=false;if(c.kind==='signal'||c.kind==='rail')stop=['red','redamber'].includes(world.signalState(c,time))||world.signalState(c,time)==='amber'&&dist>b.speed*b.speed/4;else if(c.kind==='stop'&&b.servedControl!==c.id){stop=true;if(dist<1.6&&b.speed<.3){b.controlWait+=dt;if(b.controlWait>1){b.servedControl=c.id;stop=false;}}}if(c.kind==='signal'&&world.signalState(c,time)==='flash'){target=Math.min(target,7);stop=dist>-.5&&nearbyVehicles.some(a=>a&&a!==b&&Math.abs(a.y-b.y)<2.2&&Math.abs(Math.cos(a.yaw-b.yaw))<.72&&Math.hypot(a.x-c.x,a.z-c.z)<14&&a.speed>.55)}if(stop)target=Math.min(target,Math.sqrt(Math.max(0,2*1.4*(dist-.3))));}else{b.servedControl=null;b.controlWait=0;}
    if(b.dwell>0){b.dwell-=dt;target=0;b.doors.fill(true);if(b.dwell<=0){b.doors.fill(false);b.next++;if(!b.route.stops[b.next])b.terminal=true;}}
    else if(st&&remain<1.4&&b.speed<.38){b.progress=st.s-.4;b.dwell=b.next===b.route.stops.length-1?6+rand()*4:clamp(b.departAt+st.time-time,5,16)+2;b.doors.fill(true);b.passengers=Math.max(0,Math.min(80,(b.passengers||15)+Math.floor(rand()*12)-5));target=0;}
    if(b.terminal){b.wait+=dt;const runout=b.route.length-b.progress;target=runout>3?Math.min(4,target):0;if(runout<=3||b.wait>12){buses[i]=null;hide(m);continue;}}
-   const local=scanDist<85&&typeof localTrafficBoxes==='function',boxes=local?localTrafficBoxes(b,s,nearbyVehicles):[],before=local?{...b}:null;if(local)target=localTrafficLimit(b,boxes,target);
-   const old=b.speed;b.speed=approach(b.speed,target,(target<b.speed?(local?5:2.1):1.15)*dt);b.pedal=b.speed<old-.018?-35:5;b.progress=Math.min(b.route.length,b.progress+b.speed*dt);position(b);if(local&&localTrafficBlocked(b,before,boxes)){Object.assign(b,before);b.speed=0;b.pedal=-35;}
+   if(b.contactHold>0){b.contactHold-=dt;target=0;}const local=scanDist<85&&typeof localTrafficBoxes==='function',boxes=local?localTrafficBoxes(b,s,nearbyVehicles):[],before=local?{...b}:null;if(local)target=localTrafficLimit(b,boxes,target);
+   const old=b.speed;b.speed=approach(b.speed,target,(target<b.speed?(local?5:2.1):1.15)*dt);b.pedal=b.speed<old-.018?-35:5;b.progress=Math.min(b.route.length,b.progress+b.speed*dt);position(b);if(local&&localTrafficBlocked(b,before,boxes)){Object.assign(b,before);b.speed=0;b.pedal=-35;b.hardBlocked=(b.hardBlocked||0)+dt;if(b.hardBlocked>8)b.crashAt??=time;}else b.hardBlocked=0;
    b.stuck=b.speed<.25&&b.dwell<=0&&!b.terminal?(b.stuck||0)+dt:0;
    if(b.stuck>90&&Math.hypot(b.x-s.x,b.z-s.z)>110){buses[i]=null;hide(m);continue;}
    // Rear axle used by render models, centre used by collision calculations.
@@ -101,6 +101,6 @@ function buildBusTraffic(world,scene,catalog,lineRoute){
   }
  }
  function contacts(s,before,dt){const out=[];for(const b of buses){if(!b||!busSections(s).some(p=>Math.hypot(b.x-p.x,b.z-p.z)<p.halfL+b.length/2+15)||Math.abs(b.y-s.y)>2.4)continue;const box=carSection(b),hits=busSections(s).map(part=>judgeContact(part,before.find(v=>v.id===part.id),box,history.get(b.index),dt,s.speed)).filter(Boolean);if(hits.length)out.push({...hits[0],index:b.index});}return out;}
- function clearContact(i){buses[i]=null;const m=pool[i];if(m)hide(m);}
+ function clearContact(i){const b=buses[i];if(b){b.crashAt??=b.lastTime||0;b.speed=0;b.contactHold=2;}}
  return {buses,reset,update,visibility,contacts,clearContact,schedule:()=>[...groups.values()].map(g=>({key:g.key,next:g.next,variants:g.rows.length}))};
 }
